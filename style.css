@@ -240,6 +240,38 @@ button.fine-chip:hover{background:#fbd5d1}
 button.fine-chip:focus-visible{outline:2px solid var(--iris);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.target-bar span{transition:none}}
 
+/* ---------- Families: need, trousseau, status timeline ---------- */
+.family .tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag.need-4{background:var(--rose-soft);color:var(--rose-ink)}
+.tag.need-3{background:#fff1c7;color:#7a5600}
+.tag.need-2{background:var(--iris-soft);color:#3b41a8}
+.tag.need-1{background:#e7f4da;color:#3c6a14}
+.tag.trousseau{background:#fde7f1;color:#9b2c62}
+.timeline{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.timeline li{position:relative;padding:12px 22px 12px 0;border-top:1px solid var(--line)}
+.timeline li:first-child{border-top:0}
+.timeline li::before{content:"";position:absolute;right:4px;top:19px;width:9px;height:9px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 3px #fff4cc}
+.timeline li:first-child::before{background:var(--leaf);box-shadow:0 0 0 3px #e7f4da}
+.timeline-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.timeline-head .btn{margin-inline-start:auto}
+.timeline p{margin:4px 0 0;white-space:pre-wrap;line-height:1.7}
+/* ---------- Print preview of the family form ---------- */
+.print-layer{position:fixed;inset:0;z-index:60;background:#dfe3ee;display:flex;flex-direction:column}
+.print-bar{display:flex;gap:10px;justify-content:center;padding:12px;background:var(--ink)}
+.print-stage{flex:1;overflow:auto;padding:12px;display:flex;justify-content:center;align-items:flex-start}
+.print-fit{flex:none;box-shadow:0 10px 30px rgba(11,26,68,.18)}
+.print-fit .sheet{transform-origin:top right}
+@media print{
+  @page{size:A4;margin:0}
+  body.printing>*:not(.print-layer){display:none!important}
+  body.printing{background:#fff}
+  .print-layer{position:static;background:#fff;display:block}
+  .print-bar{display:none}
+  .print-stage{padding:0;overflow:visible;display:block}
+  .print-fit{box-shadow:none;width:auto!important;height:auto!important}
+  .print-fit .sheet{transform:none!important}
+}
+
 /* ---------- Mobile ---------- */
 @media (max-width:860px){
   .shell{display:block}
