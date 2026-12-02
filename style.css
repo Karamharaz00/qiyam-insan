@@ -428,3 +428,5 @@ aside nav button:not([aria-current]):hover{background:#e4f2e9;color:#143e39}
 @media(max-width:860px){[data-theme=dark] aside nav{background:var(--surface)}[data-theme=dark] aside nav :is(.dock-item,.dock-more){color:var(--ink-soft)}[data-theme=dark] aside nav :is(.dock-item[aria-current],.dock-more.selected){background:#324e46;color:#d9fae9}}
 }
 @media print{.gate-theme,[data-theme-switch]{display:none!important}}
+
+.assistant-head,.assistant-chips,.assistant-form{display:flex;align-items:center;gap:8px}.assistant-head{justify-content:space-between}.assistant-chips{flex-wrap:wrap;margin:16px 0}.assistant-output{white-space:pre-line;overflow-wrap:anywhere;max-height:38dvh;overflow:auto;background:var(--sunken);color:var(--ink);border-radius:16px;padding:15px}.assistant-output button{display:block;margin-top:10px}.assistant-form{margin-top:14px;align-items:end}.assistant-form label{flex:1}.top:has(.assistant-launch){flex-wrap:wrap}.top-tools:has(.assistant-launch){flex-wrap:wrap}.assistant-launch{border-radius:100px}

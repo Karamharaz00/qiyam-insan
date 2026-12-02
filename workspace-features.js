@@ -1,4 +1,4 @@
-export function workspaceFeatures({named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget}){
+export function workspaceFeatures({openAssistant,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget}){
 function stockCards(){
   return named(stockList(),row=>{
     const d=row.data;
@@ -197,6 +197,7 @@ function navigation(){
  const current=nav.querySelector('[aria-current]')?.dataset.key;
  main.dataset.section=current;
  const tools=main.querySelector('.top-tools');
+ if(tools){const ask=document.createElement('button');ask.type='button';ask.className='btn small assistant-launch';ask.textContent='اسأل قيم';ask.onclick=()=>openAssistant(current);tools.prepend(ask)}
  if(tools){tools.insertAdjacentHTML('afterbegin',"<button type=\"button\" data-theme-switch aria-label=\"الوضع الداكن\" title=\"تبديل المظهر\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"><path class=\"moon\" d=\"M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z\"/><g class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></g></svg></button>");tools.firstElementChild.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'))}
  for(const item of items){
    item.classList.toggle('dock-item',['home','families','warehouse','volunteers'].includes(item.dataset.key));
