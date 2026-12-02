@@ -137,13 +137,20 @@ function dashboard(){
   const tiles=pages.filter(k=>k!=='home').map(k=>{
     let count=k==='access'?getMembers().length:records(directories[k]).filter(r=>!r.data.archived).length;
     const label=k==='warehouse'&&!canProducts()?'حركة الفلوس':sideLabels[k];
-    return button(label+' · '+num(k==='warehouse'&&!canProducts()?moneyRows().length:count),'nav','tile',k);
+    const number=num(k==='warehouse'&&!canProducts()?moneyRows().length:count);
+    return '<button class="module-card" data-action="nav" data-key="'+k+'"><span class="module-icon" aria-hidden="true"></span><strong>'+clean(label)+'</strong><small>'+number+' '+({access:'حساب',warehouse:canProducts()?'صنف':'حركة',campaigns:'فعالية',families:'أسرة',volunteers:'متطوع',donors:'متبرع',updates:'تحديث',areas:'منطقة'}[k])+'</small></button>';
   }).join('');
   const own=records('volunteer').find(r=>r.data.email===getViewer().email);
-  return hero('الرئيسية','قيم إنسان · متابعة الفريق','')+
-    panel('الاجتماع الجاي',meeting?line(meeting.name,[meeting.meetingDate.replace('T',' · '),meeting.place,meeting.notes].filter(Boolean).join(' · ')):empty('مفيش اجتماع جاي متحدد.'),editMeeting()?button('+ تحديد اجتماع','meeting-edit','secondary small'):'')+
-    panel('بحث في الأقسام',input('allSearch','اسم شخص أو أسرة أو فعالية أو صنف','','search')+'<div id="global-results"></div>')+
-    '<div class="section-tiles">'+tiles+'</div>'+
+  const today=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Cairo'}).format(new Date());
+  const stamp=new Date((meeting?.meetingDate||now).slice(0,10)+'T12:00:00Z');
+  const month=new Intl.DateTimeFormat('ar-EG',{month:'long',timeZone:'UTC'}).format(stamp);
+  return '<header class="overview-head"><p>'+today+'</p><h1>لوحة الفريق</h1></header>'+
+    '<label class="finder"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><input type="search" name="allSearch" aria-label="بحث في أقسام الفريق" placeholder="ابحث عن أسرة، متطوع، أو صنف…"></label><div id="global-results"></div>'+
+    '<section class="panel next-meeting"><div><h2>الاجتماع الجاي</h2><strong>'+clean(meeting?.name||'لسه مفيش موعد')+'</strong>'+
+    (meeting?'<p>'+clean([meeting.meetingDate.slice(11,16),meeting.place,meeting.notes].filter(Boolean).join(' · '))+'</p>':'')+
+    (editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action'):button('تحديثات الفريق','nav','meeting-action','updates'))+
+    '</div><div class="date-leaf"><span>'+clean(month)+'</span><b>'+num(stamp.getUTCDate())+'</b><small>'+clean(meeting?'موعد الفريق':'اليوم')+'</small></div></section>'+
+    '<h2 class="section-title">أقسام الفريق</h2><div class="section-tiles">'+tiles+'</div>'+
     (canMoney()?panel('رصيد الفريق',stat('المتاح',moneyValue(cash(moneyRows())))):'')+
     (own?panel('مشاركتي',line(own.data.name,'المستهدف الشخصي '+moneyValue(personTarget(own.id)))):'')+
     panel('آخر تحديثات الفريق',named(updates.slice(-4).reverse(),r=>line(r.data.name,[r.data.meetingDate?.replace('T',' '),r.data.notes].filter(Boolean).join(' · '))),button('كل التحديثات','nav','secondary small','updates'));
@@ -177,11 +184,44 @@ function organizeFamily(form){
  ['التسجيل والمتابعة',['registered','years','assignee','visit','notes']]];
  const tail=document.createDocumentFragment();
  for(const [title,fields] of groups){
-   const heading=document.createElement('h3');heading.className='form-heading full';heading.textContent=title;tail.append(heading);
-   for(const field of fields){const label=form.elements[field]?.closest('label');if(label)tail.append(label)}
-   if(title==='أفراد الأسرة'){const entries=form.querySelector('#entries');const heading=entries?.previousElementSibling;const control=entries?.nextElementSibling;if(entries&&heading&&control)tail.append(heading,entries,control)}
+   const section=document.createElement('details');section.className='family-step full';section.open=!tail.childElementCount;
+   const heading=document.createElement('summary');heading.className='form-heading';heading.textContent=title;
+   const content=document.createElement('div');content.className='form-grid';section.append(heading,content);tail.append(section);
+   for(const field of fields){const label=form.elements[field]?.closest('label');if(label)content.append(label)}
+   if(title==='أفراد الأسرة'){const entries=form.querySelector('#entries');const heading=entries?.previousElementSibling;const control=entries?.nextElementSibling;if(entries&&heading&&control)content.append(heading,entries,control)}
  }
  grid.prepend(tail);
+ form.addEventListener('invalid',e=>{const step=e.target.closest('.family-step');if(step)step.open=true},true);
 }
-return {dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
+function navigation(){
+ const nav=document.querySelector('aside nav'),main=document.querySelector('main.main');
+ const items=[...nav.querySelectorAll('[data-key]')];
+ const current=nav.querySelector('[aria-current]')?.dataset.key;
+ main.dataset.section=current;
+ for(const item of items){
+   item.classList.toggle('dock-item',['home','families','warehouse','volunteers'].includes(item.dataset.key));
+   const icon=main.querySelector('.module-card[data-key="'+item.dataset.key+'"] .module-icon');
+   if(icon)icon.append(item.querySelector('svg').cloneNode(true));
+ }
+ const home=nav.querySelector('[data-key="home"] svg path');
+ if(home)home.setAttribute('d','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z');
+ const more=document.createElement('button');more.type='button';more.className='dock-more';more.setAttribute('aria-haspopup','dialog');
+ more.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span>المزيد</span>';
+ if(!nav.querySelector('.dock-item[aria-current]'))more.classList.add('selected');
+ more.onclick=()=>{
+   box.innerHTML='<header class="section-head"><h2 id="dialog-title">أقسام الفريق</h2>'+button('إغلاق','close','ghost small')+'</header><div class="more-grid"></div>';
+   const list=box.querySelector('.more-grid');
+   for(const item of items){const copy=item.cloneNode(true);copy.onclick=()=>box.close();list.append(copy)}
+   box.setAttribute('aria-labelledby','dialog-title');box.showModal();
+ };
+ nav.append(more);
+ if(current==='volunteers'){
+   const panels=[...main.querySelectorAll(':scope > .panel')];
+   if(panels.length>1){const jump=document.createElement('div');jump.className='jump-links';
+     for(const panel of panels){const title=panel.querySelector('h2');if(!title)continue;const link=document.createElement('button');link.type='button';link.textContent=title.textContent;link.onclick=()=>panel.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});jump.append(link)}
+     panels[0].before(jump);
+   }
+ }
+}
+return {navigation,dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
 }
