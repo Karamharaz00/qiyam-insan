@@ -1,10 +1,12 @@
-export function workspaceFeatures({openAssistant,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget}){
+export function workspaceFeatures({dailyWork,openAssistant,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget}){
 function stockCards(){
   return named(stockList(),row=>{
     const d=row.data;
     const missing=Math.max(0,Math.round(((d.target||0)-stockQuantity(d))*1000)/1000);
+    const raw=byId(row.id)?.data;const reserved=Object.values(raw?.holds||{}).reduce((sum,n)=>sum+Number(n),0);
+    const availability=reserved?line('محجوز للفعاليات '+num(reserved)+' '+stockUnit(raw),'متاح للحجز '+num(Math.max(0,stockQuantity(raw)-reserved))+' '+stockUnit(raw)):'';
     const target=d.target===''||d.target==null?'':line('المستهدف '+num(d.target)+' '+stockUnit(d),missing?'الناقص '+num(missing)+' '+stockUnit(d):'الكمية المستهدفة مكتملة');
-    return '<article class="stock-card" data-stock="'+clean(row.id)+'">'+(stockSort==='manual'?moveHandle():'')+line(d.name,stockCaption(d),editStock()?actions(button('تعديل','warehouse-edit','secondary small',row.id),deleteButton(row.id)):'')+line(stockState(d),hasPrice(d)?moneyValue(d.unitPrice)+' / '+stockUnit(d)+' · تكلفة الموجود '+moneyValue(d.unitPrice*stockQuantity(d)):'السعر غير مسجّل')+target+'</article>';
+    return '<article class="stock-card" data-stock="'+clean(row.id)+'">'+(stockSort==='manual'?moveHandle():'')+line(d.name,stockCaption(d),editStock()?actions(button('تعديل','warehouse-edit','secondary small',row.id),deleteButton(row.id)):'')+line(stockState(d),hasPrice(d)?moneyValue(d.unitPrice)+' / '+stockUnit(d)+' · تكلفة الموجود '+moneyValue(d.unitPrice*stockQuantity(d)):'السعر غير مسجّل')+availability+target+'</article>';
   });
 
 }
@@ -42,6 +44,11 @@ function warehouseForm(row){
       if(records('warehouse').some(x=>x.id!==row?.id&&x.data.name===data.name))throw Error('الصنف موجود في المخزن بالفعل.');
       if(data.packUnit==='كرتونة'&&(!Number.isInteger(data.quantity)||data.packSize<=0))throw Error('اكتب عدد كراتين صحيح وكمية المحتوى داخل كل كرتونة.');
       const baseUnit=row&&stockUnit(row.data);
+      const holds=row?.data.holds||{};
+      const committed=Object.values(holds).reduce((sum,n)=>sum+Number(n),0);
+      const ratio=baseUnit===stockUnit(data)?1:data.unitRates?.[baseUnit];
+      if(committed&&(!ratio||stockQuantity(data)*ratio+0.000001<committed))throw Error('الكمية أقل من المحجوز للفعاليات. عدّل الحجز الأول.');
+      data.holds=holds;
       if(linked&&stockUnit(data)!==baseUnit){
         const ratio=data.unitRates?.[baseUnit];
         if(!(ratio>0))throw Error('راجع معامل التحويل قبل الحفظ.');
@@ -146,11 +153,12 @@ function dashboard(){
     '<label class="finder"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><input type="search" name="allSearch" aria-label="بحث في أقسام الفريق" placeholder="ابحث عن أسرة، متطوع، أو صنف…"></label><div id="global-results"></div>'+
     '<section class="panel next-meeting"><div><h2>الاجتماع الجاي</h2><strong>'+clean(meeting?.name||'لسه مفيش موعد')+'</strong>'+
     (meeting?'<p>'+clean([meeting.meetingDate.slice(11,16),meeting.place,meeting.notes].filter(Boolean).join(' · '))+'</p>':'')+
-    (editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action'):button('تحديثات الفريق','nav','meeting-action','updates'))+
+    (meeting?button('عرض التحديثات','nav','meeting-action','updates'):editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action'):button('تحديثات الفريق','nav','meeting-action','updates'))+
     '</div><div class="date-leaf"><span>'+clean(month)+'</span><b>'+num(stamp.getUTCDate())+'</b><small>'+clean(meeting?'موعد الفريق':'اليوم')+'</small></div></section>'+
+    dailyWork.day()+
     '<h2 class="section-title">أقسام الفريق</h2><div class="section-tiles">'+tiles+'</div>'+
     (canMoney()?panel('رصيد الفريق',stat('المتاح',moneyValue(cash(moneyRows())))):'')+
-    (own?panel('مشاركتي',line(own.data.name,'المستهدف الشخصي '+moneyValue(personTarget(own.id)))):'')+
+
     panel('آخر تحديثات الفريق',named(updates.slice(-4).reverse(),r=>line(r.data.name,[r.data.meetingDate?.replace('T',' '),r.data.notes].filter(Boolean).join(' · '))),button('كل التحديثات','nav','secondary small','updates'));
 }
 document.addEventListener('input',({target})=>{
@@ -197,6 +205,19 @@ function navigation(){
  const current=nav.querySelector('[aria-current]')?.dataset.key;
  main.dataset.section=current;
  const tools=main.querySelector('.top-tools');
+ const quickActions={warehouse:['warehouse-edit','cash-add'],campaigns:['campaign-edit','receipt-goods','receipt-cash','receipt-expense'],volunteers:['volunteer-edit','attendance-day','target-pay'],donors:['donor-edit'],areas:['region-edit'],updates:['task-add','update-edit','meeting-edit']};
+ if(tools&&quickActions[current]){
+   const menu=document.createElement('details');menu.className='context-add';
+   const label=document.createElement('summary');label.textContent='＋ إضافة';menu.append(label);
+   const entries=document.createElement('div');menu.append(entries);
+   const seen=new Set();
+   for(const btn of main.querySelectorAll('button[data-action]')){
+     const {action,key}=btn.dataset;
+     if(!quickActions[current].includes(action)||!btn.textContent.trim().startsWith('+')||seen.has(btn.textContent))continue;
+     seen.add(btn.textContent);const copy=document.createElement('button');copy.type='button';copy.className='btn secondary small';copy.textContent=btn.textContent.replace(/^\+\s*/,'');copy.onclick=()=>{menu.open=false;btn.click()};entries.append(copy);
+   }
+   if(seen.size)tools.prepend(menu);
+ }
  if(tools){const ask=document.createElement('button');ask.type='button';ask.className='btn small assistant-launch';ask.textContent='اسأل قيم';ask.onclick=()=>openAssistant(current);tools.prepend(ask)}
  if(tools){tools.insertAdjacentHTML('afterbegin',"<button type=\"button\" data-theme-switch aria-label=\"الوضع الداكن\" title=\"تبديل المظهر\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"><path class=\"moon\" d=\"M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z\"/><g class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></g></svg></button>");tools.firstElementChild.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'))}
  for(const item of items){

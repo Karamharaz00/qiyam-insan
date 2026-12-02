@@ -18,7 +18,7 @@ export function classify(question){
  const score=hits/Math.sqrt(input.size*example.size||1);if(score>best){best=score;kind=category}}
  return best>=0.43?kind:'';
 }
-export function installAssistant({box,records,pages,viewer,targets,canMoney,canProducts,editFamily,attendance,eventStock,stockCaption,moneyRows,balance,money,num,cloud}){
+export function installAssistant({canPay,savePayment,date,refresh,box,records,pages,viewer,targets,canMoney,canProducts,editFamily,attendance,eventStock,stockCaption,moneyRows,balance,money,num,cloud}){
  const sections={meeting:'updates',changes:'updates',goal:'volunteers',attendance:'volunteers',shortage:'campaigns',inventory:'warehouse',balance:'warehouse',family:'families'};
  const questions={meeting:'الاجتماع الجاي امتى؟',goal:'فاضلي كام على التارجت؟',shortage:'إيه الناقص للفعالية؟',inventory:'إيه المتوفر في المخزن؟',changes:'آخر تحديثات الفريق',attendance:'إزاي أسجّل حضور؟',family:'إزاي أضيف أسرة؟',balance:'رصيد الفلوس كام؟'};
  const allowed=kind=>pages().includes(sections[kind])&&(kind!=='balance'||canMoney())&&(kind!=='inventory'||canProducts());
@@ -58,6 +58,28 @@ export function installAssistant({box,records,pages,viewer,targets,canMoney,canP
   let serial=0;
   const ask=(q,intent)=>{
    serial++;if(viewer()?.email!==signedIn){box.close();return}
+   const digits=q.replace(/[٠-٩]/g,ch=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch))).replace(/[۰-۹]/g,ch=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)));
+   if(/^(?:سجل|سجّل|سجِّل|ضيف|أضف|اضف)\s/.test(digits)&&/تارج[يت]|مساهم|دفع/.test(digits)){
+     if(!canPay()){show('تسجيل المساهمات متاح لمسؤول الفلوس.');return}
+     const numbers=digits.match(/[-+]?\d+(?:[.,٫]\d+)?/g)||[];
+     const amount=Number(numbers[0]);
+     const names=normalize(digits).split(' ');
+     const matches=records('volunteer').filter(p=>(' '+names.join(' ')+' ').includes(' '+normalize(p.data.name)+' '));
+     const people=matches.filter(p=>!matches.some(other=>other!==p&&normalize(other.data.name).includes(normalize(p.data.name))&&other.data.name.length>p.data.name.length));
+     if(numbers.length!==1||!Number.isInteger(amount)||amount<1||amount>1000000||people.length!==1){show('اكتب مبلغ صحيح واسم متطوع واحد زي ما هو مسجّل. مثال: سجّل ٢٠٠ جنيه من تارجت كرم حراز.');return}
+     const p=people[0],summary=targets().find(row=>row.volunteer===p.id);
+     if(!summary){show('ملخص التارجت غير متاح حاليًا. حدّث البيانات قبل التسجيل.');return}
+     const day=date(),id=crypto.randomUUID();
+     const remaining=Math.max(0,summary.target+summary.fines*summary.fine-summary.paid-amount);
+     show('راجع قبل التسجيل\n'+p.data.name+' · '+money(amount)+'\nالتاريخ '+day+'\nالمتبقي بعد الدفع حسب الرصيد المعروض '+money(remaining));
+     const confirm=document.createElement('button');confirm.className='btn';confirm.textContent='تأكيد تسجيل المساهمة';output.append(confirm);
+     const review=serial;
+     confirm.onclick=async()=>{if(confirm.disabled||serial!==review||!canPay()||viewer()?.email!==signedIn)return;confirm.disabled=true;
+       try{await savePayment(id,p.id,amount,day)}catch{if(output.isConnected&&serial===review){confirm.disabled=false;confirm.textContent='إعادة محاولة نفس العملية'}return}
+       try{await refresh()}catch{}
+       if(output.isConnected&&serial===review)show('تم تسجيل '+money(amount)+' باسم '+p.data.name+' يوم '+day+'.','volunteers');
+     };return;
+   }
    const kind=intent||classify(q);
    if(kind){show(...answer(kind,q));return}
    show('للأسئلة العامة وصياغة الرسائل، تقدر ترسل نص سؤالك فقط إلى Cloudflare. تجنّب كتابة بيانات شخصية.');
@@ -67,6 +89,7 @@ export function installAssistant({box,records,pages,viewer,targets,canMoney,canP
    }catch{if(ticket===serial&&output.isConnected&&box.open)show('الاتصال بالمساعد متعذّر. الأسئلة السريعة متاحة.') }};
   };
   const keys=Object.keys(questions).filter(allowed).sort((a,b)=>Number(sections[b]===current)-Number(sections[a]===current));
+  if(canPay()){const chip=document.createElement('button');chip.className='btn secondary small';chip.textContent='تسجيل مساهمة';chip.onclick=()=>{form.elements.question.value='سجّل ';form.elements.question.focus();show('اكتب المبلغ واسم المتطوع. مثال: سجّل ٢٠٠ جنيه من تارجت كرم حراز.')};chips.append(chip)}
   for(const key of keys){const chip=document.createElement('button');chip.className='btn secondary small';chip.textContent=questions[key];chip.onclick=()=>{form.elements.question.value=questions[key];ask(questions[key],key)};chips.append(chip)}
   form.onsubmit=e=>{e.preventDefault();const q=form.elements.question.value.trim();if(q)ask(q)};
  }
