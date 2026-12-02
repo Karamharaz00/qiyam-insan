@@ -47,7 +47,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
   }
   const rows=records('campaign');const matched=rows.filter(r=>normalize(q).includes(normalize(r.data.name)));const chosen=matched.length?matched:rows.length===1?rows:[];
   if(!chosen.length)return [rows.length?'اكتب اسم الفعالية مع سؤالك. الفعاليات المتاحة:\n'+rows.slice(0,10).map(r=>r.data.name).join('، '):'مفيش فعاليات متاحة حاليًا.',page];
-  return [chosen.slice(0,3).map(r=>{const gaps=eventStock(r).filter(i=>i.missing>0);return r.data.name+'\n'+(gaps.length?gaps.map(i=>i.name+' — ناقص '+num(i.missing)+' '+i.unit).join('\n'):'الكميات المطلوبة متغطية حسب الرصيد الحالي.')}).join('\n\n'),page];
+  return [chosen.slice(0,3).map(r=>{const gaps=eventStock(r).filter(i=>i.missing>0);return r.data.name+'\n'+(gaps.length?gaps.map(i=>i.name+' — نحتاج نشتري '+num(i.missing)+' '+i.unit).join('\n'):'الوارد للفعالية ورصيد المخزن الحالي يغطّوا المطلوب.')}).join('\n\n'),page];
  }
  function open(current){
   const signedIn=viewer()?.email;

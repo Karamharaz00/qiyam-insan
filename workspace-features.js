@@ -4,14 +4,11 @@ function stockCards(){
   return named(stockList(),row=>{
     const d=row.data;
     const missing=Math.max(0,Math.round(((d.target||0)-stockQuantity(d))*1000)/1000);
-    const raw=byId(row.id)?.data;const reserved=Object.values(raw?.holds||{}).reduce((sum,n)=>sum+Number(n),0);
     const amount=stockQuantity(d),unit=clean(stockUnit(d));
-    const factor=raw&&stockUnit(raw)!==stockUnit(d)?Number(d.unitRates?.[stockUnit(raw)]||1):1;
-    const held=reserved/factor,free=Math.max(0,amount-held);
     const target=d.target!==''&&d.target!=null;
     return '<article class="product-strip" data-stock="'+clean(row.id)+'"><header><h3>'+clean(d.name)+'</h3><div class="strip-actions">'+(stockSort==='manual'?moveHandle():'')+(editStock()?button('تعديل','warehouse-edit','secondary small',row.id):'')+'</div></header><div class="qty-group">'+
-      (editStock()?'<button type="button" class="qty-tap" data-action="stock-count-edit" data-key="'+clean(row.id)+'" title="تعديل الكمية الموجودة">'+qtyBadge('في المخزن',num(amount)+' '+unit,amount?'mint':'sand')+'</button>':qtyBadge('في المخزن',num(amount)+' '+unit,amount?'mint':'sand'))+qtyBadge('متاح للحجز',num(free)+' '+unit,'sky')+
-      (held?qtyBadge('محجوز',num(held)+' '+unit,'lilac'):'')+(target?qtyBadge('ناقص للمستهدف',num(missing)+' '+unit,missing?'sand':'mint'):'')+
+      (editStock()?'<button type="button" class="qty-tap" data-action="stock-count-edit" data-key="'+clean(row.id)+'" title="تعديل الكمية الموجودة">'+qtyBadge('في المخزن',num(amount)+' '+unit,amount?'mint':'sand')+'</button>':qtyBadge('في المخزن',num(amount)+' '+unit,amount?'mint':'sand'))+(target?qtyBadge('المستهدف',num(d.target)+' '+unit,'sky'):'')+
+      (target?qtyBadge('ناقص للمستهدف',num(missing)+' '+unit,missing?'sand':'mint'):'')+
       '</div><details class="product-details"><summary>تفاصيل الصنف</summary><div>'+clean(stockCaption(d))+' · '+clean(stockState(d))+' · '+(hasPrice(d)?moneyValue(d.unitPrice)+' / '+unit+' · تكلفة الموجود '+moneyValue(d.unitPrice*amount):'السعر غير مسجّل')+(target?' · المستهدف '+num(d.target)+' '+unit:'')+(editStock()?deleteButton(row.id):'')+'</div></details></article>';
   });
 
@@ -50,11 +47,6 @@ function warehouseForm(row){
       if(records('warehouse').some(x=>x.id!==row?.id&&x.data.name===data.name))throw Error('الصنف موجود في المخزن بالفعل.');
       if(data.packUnit==='كرتونة'&&(!Number.isInteger(data.quantity)||data.packSize<=0))throw Error('اكتب عدد كراتين صحيح وكمية المحتوى داخل كل كرتونة.');
       const baseUnit=row&&stockUnit(row.data);
-      const holds=row?.data.holds||{};
-      const committed=Object.values(holds).reduce((sum,n)=>sum+Number(n),0);
-      const ratio=baseUnit===stockUnit(data)?1:data.unitRates?.[baseUnit];
-      if(committed&&(!ratio||stockQuantity(data)*ratio+0.000001<committed))throw Error('الكمية أقل من المحجوز للفعاليات. عدّل الحجز الأول.');
-      data.holds=holds;
       if(linked&&stockUnit(data)!==baseUnit){
         const ratio=data.unitRates?.[baseUnit];
         if(!(ratio>0))throw Error('راجع معامل التحويل قبل الحفظ.');
