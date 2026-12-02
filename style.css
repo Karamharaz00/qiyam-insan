@@ -432,3 +432,25 @@ aside nav button:not([aria-current]):hover{background:#e4f2e9;color:#143e39}
 .assistant-head,.assistant-chips,.assistant-form{display:flex;align-items:center;gap:8px}.assistant-head{justify-content:space-between}.assistant-chips{flex-wrap:wrap;margin:16px 0}.assistant-output{white-space:pre-line;overflow-wrap:anywhere;max-height:38dvh;overflow:auto;background:var(--sunken);color:var(--ink);border-radius:16px;padding:15px}.assistant-output button{display:block;margin-top:10px}.assistant-form{margin-top:14px;align-items:end}.assistant-form label{flex:1}.top:has(.assistant-launch){flex-wrap:wrap}.top-tools:has(.assistant-launch){flex-wrap:wrap}.assistant-launch{border-radius:100px}
 
 .context-add{position:relative}.context-add summary{list-style:none;cursor:pointer;border-radius:14px;background:var(--sun-soft);color:var(--sun-ink);padding:8px 12px;font-weight:600}.context-add summary::-webkit-details-marker{display:none}.context-add>div{position:absolute;inset-inline-end:0;top:calc(100% + 4px);min-width:145px;z-index:8;display:grid;gap:5px;border:1px solid var(--line);background:var(--surface);padding:8px;border-radius:14px;box-shadow:var(--shadow)}
+
+@media screen{
+:root{--qty-neutral:#edf1ec;--qty-neutral-text:#304d46;--qty-mint:#dcf1e2;--qty-mint-text:#24563f;--qty-sky:#e1eff8;--qty-sky-text:#24556c;--qty-sand:#fff0d7;--qty-sand-text:#714610;--qty-lilac:#eee8f8;--qty-lilac-text:#5d4578}
+:root[data-theme=dark]{--qty-neutral:#263b3b;--qty-neutral-text:#e1eeea;--qty-mint:#244637;--qty-mint-text:#b9eed1;--qty-sky:#233e4d;--qty-sky-text:#bee3fa;--qty-sand:#483922;--qty-sand-text:#ffdf9e;--qty-lilac:#393147;--qty-lilac-text:#e5cffb}
+.product-strip{display:grid;grid-template-columns:minmax(120px,.75fr) minmax(220px,2fr);gap:8px 16px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin:7px 0;background:var(--surface);color:var(--ink)}
+.product-strip>header,.strip-actions,.qty-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.product-strip>header{justify-content:space-between}.product-strip h3{margin:0;overflow-wrap:anywhere}
+.qty-badge{display:inline-flex;align-items:baseline;gap:6px;padding:6px 10px;border-radius:11px;background:var(--qty-neutral);color:var(--qty-neutral-text);line-height:1.5}
+.qty-badge b{font-size:15px;white-space:nowrap;font-variant-numeric:tabular-nums}.qty-badge small{font-size:12px;color:inherit}
+.qty-badge.mint{background:var(--qty-mint);color:var(--qty-mint-text)}.qty-badge.sky{background:var(--qty-sky);color:var(--qty-sky-text)}.qty-badge.sand{background:var(--qty-sand);color:var(--qty-sand-text)}.qty-badge.lilac{background:var(--qty-lilac);color:var(--qty-lilac-text)}
+.product-strip .grip{position:static;min-width:32px;min-height:34px;background:var(--sunken);color:var(--ink-soft);border-color:var(--line);font-size:17px}
+.product-details{grid-column:1/-1;color:var(--muted);font-size:12px}.product-details summary{cursor:pointer;width:fit-content}.product-details>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0 0}
+.team-tools{position:relative}.team-tools>summary{list-style:none;display:grid;place-items:center;cursor:pointer;min-width:44px;height:38px;border-radius:12px;color:var(--ink);background:var(--sunken);font-weight:700;letter-spacing:2px}.team-tools>summary::-webkit-details-marker{display:none}
+.tools-tray{z-index:14;position:absolute;top:calc(100% + 5px);inset-inline-end:0;display:grid;gap:6px;min-width:156px;padding:9px;border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:var(--shadow)}
+.tools-tray [data-theme-switch]{display:flex;justify-content:center;gap:8px;width:100%;border-radius:11px}.tools-tray button{min-height:40px}
+[data-theme=dark] :is(dialog form,dialog fieldset,.pack-details,.component,.product-strip){color:var(--ink);border-color:var(--line)}
+[data-theme=dark] dialog :is(input:not([type=checkbox],[type=radio]),textarea,select){background:#112125;color:#e1eee9;border-color:#506767}
+[data-theme=dark] dialog fieldset{background:var(--sunken)}
+@media(max-width:740px){.product-strip{grid-template-columns:1fr;gap:7px;padding:10px}.product-strip .btn.small{min-height:36px}.qty-badge{padding:6px 8px}}
+}
+
+.qty-tap{display:inline-flex;align-items:center;padding:0;background:transparent;border:0;border-radius:11px;color:inherit}.qty-tap .qty-badge{outline:1px solid currentColor;outline-offset:-1px}.qty-tap:hover .qty-badge,.qty-tap:focus-visible .qty-badge{box-shadow:0 2px 8px #41675926;text-decoration:underline}

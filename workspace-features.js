@@ -1,12 +1,18 @@
+import {qtyBadge} from './team-work.js';
 export function workspaceFeatures({dailyWork,openAssistant,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget}){
 function stockCards(){
   return named(stockList(),row=>{
     const d=row.data;
     const missing=Math.max(0,Math.round(((d.target||0)-stockQuantity(d))*1000)/1000);
     const raw=byId(row.id)?.data;const reserved=Object.values(raw?.holds||{}).reduce((sum,n)=>sum+Number(n),0);
-    const availability=reserved?line('محجوز للفعاليات '+num(reserved)+' '+stockUnit(raw),'متاح للحجز '+num(Math.max(0,stockQuantity(raw)-reserved))+' '+stockUnit(raw)):'';
-    const target=d.target===''||d.target==null?'':line('المستهدف '+num(d.target)+' '+stockUnit(d),missing?'الناقص '+num(missing)+' '+stockUnit(d):'الكمية المستهدفة مكتملة');
-    return '<article class="stock-card" data-stock="'+clean(row.id)+'">'+(stockSort==='manual'?moveHandle():'')+line(d.name,stockCaption(d),editStock()?actions(button('تعديل','warehouse-edit','secondary small',row.id),deleteButton(row.id)):'')+line(stockState(d),hasPrice(d)?moneyValue(d.unitPrice)+' / '+stockUnit(d)+' · تكلفة الموجود '+moneyValue(d.unitPrice*stockQuantity(d)):'السعر غير مسجّل')+availability+target+'</article>';
+    const amount=stockQuantity(d),unit=clean(stockUnit(d));
+    const factor=raw&&stockUnit(raw)!==stockUnit(d)?Number(d.unitRates?.[stockUnit(raw)]||1):1;
+    const held=reserved/factor,free=Math.max(0,amount-held);
+    const target=d.target!==''&&d.target!=null;
+    return '<article class="product-strip" data-stock="'+clean(row.id)+'"><header><h3>'+clean(d.name)+'</h3><div class="strip-actions">'+(stockSort==='manual'?moveHandle():'')+(editStock()?button('تعديل','warehouse-edit','secondary small',row.id):'')+'</div></header><div class="qty-group">'+
+      (editStock()?'<button type="button" class="qty-tap" data-action="stock-count-edit" data-key="'+clean(row.id)+'" title="تعديل الكمية الموجودة">'+qtyBadge('في المخزن',num(amount)+' '+unit,amount?'mint':'sand')+'</button>':qtyBadge('في المخزن',num(amount)+' '+unit,amount?'mint':'sand'))+qtyBadge('متاح للحجز',num(free)+' '+unit,'sky')+
+      (held?qtyBadge('محجوز',num(held)+' '+unit,'lilac'):'')+(target?qtyBadge('ناقص للمستهدف',num(missing)+' '+unit,missing?'sand':'mint'):'')+
+      '</div><details class="product-details"><summary>تفاصيل الصنف</summary><div>'+clean(stockCaption(d))+' · '+clean(stockState(d))+' · '+(hasPrice(d)?moneyValue(d.unitPrice)+' / '+unit+' · تكلفة الموجود '+moneyValue(d.unitPrice*amount):'السعر غير مسجّل')+(target?' · المستهدف '+num(d.target)+' '+unit:'')+(editStock()?deleteButton(row.id):'')+'</div></details></article>';
   });
 
 }
@@ -130,6 +136,7 @@ function dashboardSearch(value){
     const kind=directories[page];
     if(!kind||page==='warehouse'&&!canProducts())continue;
     for(const {id,data} of records(kind)){
+      if(data.task&&page==='updates')continue;
       if(![data.name,data.father,data.mobile,data.whatsapp,data.place].some(v=>norm(v).includes(q)))continue;
       matches.push(line(data.name,sideLabels[page],button('عرض','search-open','secondary small',page+'|'+id)));
     }
@@ -139,7 +146,7 @@ function dashboardSearch(value){
 function dashboard(){
   const pages=visiblePages();
   const now=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T');
-  const updates=records('update');
+  const updates=records('update').filter(r=>!r.data.task);
   const meeting=updates.filter(r=>r.data.meetingDate>=now).sort((a,b)=>a.data.meetingDate.localeCompare(b.data.meetingDate))[0]?.data;
   const tiles=pages.filter(k=>k!=='home').map(k=>{
     const label=k==='warehouse'&&!canProducts()?'حركة الفلوس':sideLabels[k];
@@ -155,7 +162,7 @@ function dashboard(){
     (meeting?'<p>'+clean([meeting.meetingDate.slice(11,16),meeting.place,meeting.notes].filter(Boolean).join(' · '))+'</p>':'')+
     (meeting?button('عرض التحديثات','nav','meeting-action','updates'):editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action'):button('تحديثات الفريق','nav','meeting-action','updates'))+
     '</div><div class="date-leaf"><span>'+clean(month)+'</span><b>'+num(stamp.getUTCDate())+'</b><small>'+clean(meeting?'موعد الفريق':'اليوم')+'</small></div></section>'+
-    dailyWork.day()+
+
     '<h2 class="section-title">أقسام الفريق</h2><div class="section-tiles">'+tiles+'</div>'+
     (canMoney()?panel('رصيد الفريق',stat('المتاح',moneyValue(cash(moneyRows())))):'')+
 
@@ -168,7 +175,11 @@ document.addEventListener('input',({target})=>{
   }
   if(target.name==='stockQuery'){stockQuery=target.value;document.querySelector('#stock-list').innerHTML=stockCards()}
   if(target.name==='allSearch')document.querySelector('#global-results').innerHTML=dashboardSearch(target.value);
-  if(target.name==='itemSearch')document.querySelectorAll('#event-products tbody tr').forEach(tr=>tr.hidden=!norm(tr.cells[0].textContent).includes(norm(target.value)));
+  if(target.name==='itemSearch'){
+    const cards=[...document.querySelectorAll('#event-products [data-product-name]')];
+    cards.forEach(card=>card.hidden=!norm(card.dataset.productName).includes(norm(target.value)));
+    const empty=document.querySelector('#event-no-results');if(empty)empty.hidden=cards.some(card=>!card.hidden);
+  }
 });
 document.addEventListener('change',({target})=>{
   if(target.name==='stockSort'||target.name==='stockFilter'){
@@ -220,6 +231,19 @@ function navigation(){
  }
  if(tools){const ask=document.createElement('button');ask.type='button';ask.className='btn small assistant-launch';ask.textContent='اسأل قيم';ask.onclick=()=>openAssistant(current);tools.prepend(ask)}
  if(tools){tools.insertAdjacentHTML('afterbegin',"<button type=\"button\" data-theme-switch aria-label=\"الوضع الداكن\" title=\"تبديل المظهر\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"><path class=\"moon\" d=\"M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z\"/><g class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></g></svg></button>");tools.firstElementChild.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'))}
+ if(tools){
+   const menu=document.createElement('details');menu.className='team-tools';
+   const toggle=document.createElement('summary');toggle.setAttribute('aria-label','أدوات التطبيق');toggle.title='أدوات التطبيق';toggle.textContent='•••';menu.append(toggle);
+   const tray=document.createElement('div');tray.className='tools-tray';
+   for(const child of [...tools.children]){
+     if(child.matches('.sync,.demo'))continue;
+     if(child.matches('.context-add')){for(const action of [...child.querySelectorAll('div button')])tray.append(action);child.remove();continue}
+     if(child.hasAttribute('data-theme-switch')){const label=document.createElement('span');label.textContent='تبديل المظهر';child.append(label)}
+     tray.append(child);
+   }
+   tray.addEventListener('click',e=>{if(e.target.closest('button'))menu.open=false});
+   menu.append(tray);tools.append(menu);
+ }
  for(const item of items){
    item.classList.toggle('dock-item',['home','families','warehouse','volunteers'].includes(item.dataset.key));
    const icon=main.querySelector('.module-card[data-key="'+item.dataset.key+'"] .module-icon');
@@ -238,6 +262,7 @@ function navigation(){
  };
  nav.append(more);
  if(current==='volunteers'){
+   main.querySelector('.hero')?.insertAdjacentHTML('afterend',dailyWork.day());
    const panels=[...main.querySelectorAll(':scope > .panel')];
    if(panels.length>1){const jump=document.createElement('div');jump.className='jump-links';
      for(const panel of panels){const title=panel.querySelector('h2');if(!title)continue;const link=document.createElement('button');link.type='button';link.textContent=title.textContent;link.onclick=()=>panel.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});jump.append(link)}

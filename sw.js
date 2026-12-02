@@ -1,4 +1,4 @@
-const cacheName = 'qiyam-shell-v13';
+const cacheName = 'qiyam-shell-v14';
 const files = ['./','index.html','app.js','workspace-features.js','team-assistant.js','team-work.js','boot-check.js','config.js','realtime.js','style.css','manifest.webmanifest','logo.webp','tree.webp','favicon.png','apple-touch-icon.png','icon-192.png','icon-512.png','icon-maskable-512.png','fonts/readex-pro-arabic-wght-normal.woff2','fonts/readex-pro-latin-wght-normal.woff2'];
 self.addEventListener('install', event => {self.skipWaiting();event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files)))});
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => (key.startsWith('athar-shell-')||key.startsWith('qiyam-shell-')) && key !== cacheName).map(key => caches.delete(key)))).then(()=>self.clients.claim())));

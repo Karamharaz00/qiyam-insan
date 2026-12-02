@@ -36,7 +36,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
     const fine=row.fines*row.fine;
     return [[person.data.name,'المستهدف '+money(row.target),'المدفوع '+money(row.paid),fine?'غرامات الغياب '+money(fine):'', 'المتبقي '+money(Math.max(0,row.target+fine-row.paid))].filter(Boolean).join('\n'),page];
   }
-  if(kind==='changes'){const latest=records('update').slice(-3).reverse();return [latest.map(r=>[r.data.name,r.data.notes].filter(Boolean).join(' — ')).join('\n')||'مفيش تحديثات ظاهرة ليك حاليًا.',page]}
+  if(kind==='changes'){const latest=records('update').filter(r=>!r.data.task).slice(-3).reverse();return [latest.map(r=>[r.data.name,r.data.notes].filter(Boolean).join(' — ')).join('\n')||'مفيش تحديثات ظاهرة ليك حاليًا.',page]}
   if(kind==='balance')return ['رصيد الفريق حسب الحركات المسجلة '+money(balance(moneyRows())),page];
   if(kind==='family')return [editFamily()?'افتح الأسر واضغط «إضافة أسرة». ابدأ ببيانات الأب وولي الأمر، وكمّل الأقسام المطلوبة ثم اضغط «حفظ».':'تقدر تفتح ملفات الأسر المتاحة لحسابك. إضافة أسرة محتاجة صلاحية تعديل.',page];
   if(kind==='attendance')return [attendance()?'افتح المتطوعين، اختار يوم التجمّع وعلّم «حضر» أو «غاب» جنب الاسم.':'تقدر تتابع مشاركاتك من المتطوعين. تسجيل الحضور للفريق محتاج صلاحية مسؤول حضور.',page];
