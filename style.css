@@ -384,3 +384,21 @@ dialog[open]{max-height:88dvh;overscroll-behavior:contain}.overview-head{margin-
 dialog[open]{animation:sheet-in .19s ease-out}.module-card,.btn,.family{transition:transform .16s ease,box-shadow .16s ease,background .16s ease}
 }
 }
+
+@media screen{
+.target-name .goal-edit{margin:4px 4px 2px;min-height:34px;padding:5px 11px;color:#185856;background:#edf6ed;border-color:#c9dfd0}
+@media (hover:hover) and (pointer:fine){
+:is(.module-card,.family,.btn,aside nav button,.jump-links button,.more-grid button,.account,.family-step>summary,.attendance-choice):not(:disabled):hover{
+ box-shadow:0 5px 14px -9px #12554f90;transform:translateY(-2px);border-color:#82b4a5}
+:is(.module-card,.family,.btn.secondary,.jump-links button,.more-grid button,.account,.family-step>summary):hover{background-color:#e4f2e9;color:#143e39}
+.module-card:hover .module-icon{background:#fff7e7;color:#805020;transform:rotate(-5deg)}
+aside nav button:not([aria-current]):hover{background:#e4f2e9;color:#143e39}
+.btn.meeting-action:hover,.hero .btn:not(.secondary):hover{background:#ffb66a;color:#362818}
+.btn.danger:hover{background:#ffebe5;color:#852a22;border-color:#d3a29b}
+}
+:is(.btn,.module-card,.family,.more-grid button,.jump-links button,.family-step>summary,aside nav button,.account,.attendance-choice):not(:disabled):active{transform:scale(.974);box-shadow:inset 0 0 0 2px #b9ad794f}
+@media(prefers-reduced-motion:no-preference){
+:is(.module-card,.module-icon,.family,.btn,aside nav button,.jump-links button,.more-grid button,.account,.family-step>summary,.attendance-choice){transition:transform .16s ease-out,background-color .18s ease-out,color .16s,border-color .18s,box-shadow .18s}
+}
+@media(prefers-reduced-motion:reduce){:is(.btn,.module-card,.module-icon,.family,aside nav button,.jump-links button,.more-grid button,.account,.family-step>summary,.attendance-choice):is(:hover,:active),.module-card:hover .module-icon{transform:none!important}}
+}
