@@ -1,5 +1,6 @@
+import {bindIntake} from './stock-intake.js';
 import {qtyBadge} from './team-work.js';
-export function workspaceFeatures({dailyWork,openAssistant,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget}){
+export function workspaceFeatures({dailyWork,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget}){
 function stockCards(){
   return named(stockList(),row=>{
     const d=row.data;
@@ -81,16 +82,32 @@ function stockList(){
   return list;
 }
 function warehouseProducts(){
-  return panel('أصناف المخزن','<div class="tools">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
+  return (editStock()?panel('إضافة وارد سريع','<form id="quick-intake"><label>اكتب الكمية والصنف<input name="sentence" required maxlength="120" placeholder="جالنا ٣٠٠ رز" autocomplete="off"></label><button type="submit" class="btn">أضف للمخزن</button><output aria-live="polite"></output></form>'):'' )+panel('أصناف المخزن','<div class="tools">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
     select('stockFilter','الحالة',[['','كل الحالات'],...['متوفر','نفد','غير متوفر'].map(s=>[s,s])],stockFilter)+
     select('stockSort','ترتيب حسب',[['manual','ترتيبي على الجهاز'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['name','الاسم']],stockSort)+'</div><div id="stock-list">'+stockCards()+'</div>',editStock()?button('+ إضافة صنف','warehouse-edit'):'');
 }
 function moveHandle(){
   return '<button type="button" class="grip" aria-label="اسحب للترتيب أو استخدم سهم أعلى وأسفل" title="اسحب أو استخدم سهم أعلى وأسفل">↕</button>';
 }
+function peopleKey(){return 'qiyam-volunteers-order:'+getViewer().email}
+function orderedPeople(rows,id){
+ let saved=[];try{saved=JSON.parse(localStorage.getItem(peopleKey())||'[]')}catch{}
+ const rank=new Map(saved.map((key,i)=>[key,i]));return [...rows].sort((a,b)=>(rank.get(id(a))??Infinity)-(rank.get(id(b))??Infinity));
+}
 function moveProduct(source,dest){
   if(!source||!dest||source===dest||source.parentNode!==dest.parentNode)return;
   const siblings=[...source.parentNode.children];
+  if(source.dataset.sortPerson){
+    const ids=[...new Set(orderedPeople([...records('volunteer').map(r=>r.id),...Array.from(document.querySelectorAll('[data-sort-person]'),node=>node.dataset.sortPerson)],id=>id))];
+    const from=ids.indexOf(source.dataset.sortPerson),to=ids.indexOf(dest.dataset.sortPerson);
+    if(from<0||to<0)return;
+    ids.splice(from,1);ids.splice(to,0,source.dataset.sortPerson);localStorage.setItem(peopleKey(),JSON.stringify(ids));
+    const rank=new Map(ids.map((key,i)=>[key,i]));
+    for(const list of document.querySelectorAll('.attendance-grid,.target-list,.volunteer-list')){
+      const people=[...list.children].filter(el=>el.dataset.sortPerson);
+      people.sort((a,b)=>rank.get(a.dataset.sortPerson)-rank.get(b.dataset.sortPerson)).forEach(el=>list.append(el));
+    }return;
+  }
   if(source.dataset.stock){
     const ids=orderedProducts().map(r=>r.id);
     const at=ids.indexOf(dest.dataset.stock);
@@ -100,18 +117,20 @@ function moveProduct(source,dest){
   }
   if(siblings.indexOf(source)<siblings.indexOf(dest))dest.after(source);else dest.before(source);
 }
-const sortable='[data-stock],fieldset.component';
+const sortable='[data-stock],fieldset.component,[data-sort-person]';
 let dragged=null;
 document.addEventListener('pointerdown',e=>{
   if(!e.target.closest('.grip'))return;
   dragged=e.target.closest(sortable);
+  dragged?.classList.add('sorting');
   e.target.setPointerCapture(e.pointerId);
 });
 document.addEventListener('pointerup',e=>{
+  dragged?.classList.remove('sorting');
   if(dragged)moveProduct(dragged,document.elementFromPoint(e.clientX,e.clientY)?.closest(sortable));
   dragged=null;
 });
-document.addEventListener('pointercancel',()=>dragged=null);
+document.addEventListener('pointercancel',()=>{dragged?.classList.remove('sorting');dragged=null});
 document.addEventListener('keydown',e=>{
   if(!e.target.matches('.grip')||!['ArrowUp','ArrowDown'].includes(e.key))return;
   e.preventDefault();
@@ -207,6 +226,11 @@ function navigation(){
  const items=[...nav.querySelectorAll('[data-key]')];
  const current=nav.querySelector('[aria-current]')?.dataset.key;
  main.dataset.section=current;
+ if(current==='warehouse'&&editStock())bindIntake(main.querySelector('#quick-intake'),{rows:()=>records('warehouse'),save:saveRecord,refresh:refreshStock,notify,qty:stockQuantity,unit:stockUnit,create:entry=>{
+   warehouseForm();const fields=box.querySelector('form').elements;fields.name.value=entry.name;fields.quantity.value=entry.amount;
+   if(entry.unit)fields.packUnit.value=entry.unit;syncWarehouse(box.querySelector('form'));fields.packUnit.focus();
+ }});
+
  const tools=main.querySelector('.top-tools');
  const quickActions={warehouse:['warehouse-edit','cash-add'],campaigns:['campaign-edit','receipt-goods','receipt-cash','receipt-expense'],volunteers:['volunteer-edit','attendance-day','target-pay'],donors:['donor-edit'],areas:['region-edit'],updates:['task-add','update-edit','meeting-edit']};
  if(tools&&quickActions[current]){
@@ -262,5 +286,5 @@ function navigation(){
    }
  }
 }
-return {navigation,dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
+return {orderedPeople,navigation,dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
 }

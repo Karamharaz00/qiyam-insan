@@ -21,14 +21,18 @@ export function teamWork({records,byId,can,ownEmail,targets,dialog,button,select
  }
  function ready(campaign,shortageCost){
   const items=eventStock(campaign).slice().sort((a,b)=>Number(b.missing>0)-Number(a.missing>0));
+  let total=0,missingCost=0,withoutPrice=0;
   const rows=items.map(i=>{
     const u=clean(i.unit),qty=n=>num(n)+' '+u;
-    return '<article class="product-strip" data-product-name="'+clean(i.name)+'"><header><h3>'+clean(i.name)+'</h3></header><div class="qty-group">'+
-     qtyBadge('المطلوب',qty(i.required),'neutral')+(can('campaigns')?'<button type="button" class="qty-tap" data-action="receive-item" data-key="'+clean(i.id)+'" title="تسجيل كمية وصلت من هذا الصنف">'+qtyBadge('وصل للفعالية',qty(i.available),'mint')+'</button>':qtyBadge('وصل للفعالية',qty(i.available),'mint'))+
-     qtyBadge('في المخزن',qty(i.warehouse),'sky')+
-     qtyBadge('نحتاج نشتري',qty(i.missing),i.missing?'sand':'mint')+'</div><details class="product-details"><summary>تفاصيل الكمية</summary><div>لكل وحدة توزيع '+qty(i.quantity)+' · تكلفة شراء الناقص '+clean(shortageCost(i))+' · رصيد المخزن مشترك بين الفعاليات.'+'</div></details></article>';
+    const stock=byId(i.catalog)?.data;
+    const rate=stock&&(unit(stock)===i.unit?1:stock.unitRates?.[i.unit]);
+    const price=rate&&stock.unitPrice!==''&&stock.unitPrice!=null?Number(stock.unitPrice)/rate:null;
+    if(price==null)withoutPrice++;else {total+=price*i.required;missingCost+=price*i.missing}
+    const missing=i.missing>0;
+    return '<article class="product-strip" data-product-name="'+clean(i.name)+'"><header><h3>'+clean(i.name)+'</h3><span class="qty-badge '+(missing?'sand':'mint')+'">'+(missing?'ناقص '+qty(i.missing):'✓ مكتمل')+'</span></header><div class="qty-group">'+qtyBadge('المطلوب',qty(i.required),'neutral')+qtyBadge('المتاح',qty(i.warehouse+i.available),'sky')+qtyBadge('سعر '+u,price==null?'غير مسجّل':money(price),'lilac')+'</div><details class="product-details"><summary>حساب التكلفة</summary><div>'+(i.available?'المتاح يشمل '+qty(i.warehouse)+' من المخزن و'+qty(i.available)+' وارد مسجّل قبل كده. ':'')+'لكل وحدة توزيع '+qty(i.quantity)+' · تكلفة المطلوب '+(price==null?'السعر غير مسجّل':money(i.required*price))+' · تكلفة شراء الناقص '+clean(shortageCost(i))+' · الرصيد مشترك بين الفعاليات.</div></details></article>';
   }).join('');
-  return panel('منتجات الفعالية',(items.length?input('itemSearch','بحث باسم الصنف','','search')+'<div id="event-products">'+rows+'</div><p hidden id="event-no-results">مفيش صنف بالاسم ده.</p>':'لسه مفيش أصناف في الفعالية.'),can('campaigns')?'<div class="actions">'+(records('warehouse').length?button('أضف كل أصناف المخزن','import-catalog','small',campaign.id):'')+(items.length?button('سجّل كمية وصلت','receipt-goods','secondary small',campaign.id):'')+'</div>':'');
+  const totals='<div class="campaign-totals">'+qtyBadge(withoutPrice?'تكلفة المطلوب المسعّر':'تكلفة المطلوب',money(total),'lilac')+qtyBadge('شراء الناقص المسعّر',money(missingCost),'sand')+(withoutPrice?'<small>'+num(withoutPrice)+' صنف سعره مش مسجّل</small>':'')+'</div>';
+  return panel('منتجات الفعالية',(items.length?totals+input('itemSearch','بحث باسم الصنف','','search')+'<div id="event-products">'+rows+'</div><p hidden id="event-no-results">مفيش صنف بالاسم ده.</p>':'لسه مفيش أصناف في الفعالية.'),(can('warehouse')||can('campaigns'))?'<div class="actions">'+(can('campaigns')&&records('warehouse').length?button('أضف كل أصناف المخزن','import-catalog','small',campaign.id):'')+(can('warehouse')?button('تسجيل وارد بالمخزن','open-products','secondary small'):'')+'</div>':'');
  }
  return {day,task,ready};
 }

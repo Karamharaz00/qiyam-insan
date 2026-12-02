@@ -454,3 +454,31 @@ aside nav button:not([aria-current]):hover{background:#e4f2e9;color:#143e39}
 }
 
 .qty-tap{display:inline-flex;align-items:center;padding:0;background:transparent;border:0;border-radius:11px;color:inherit}.qty-tap .qty-badge{outline:1px solid currentColor;outline-offset:-1px}.qty-tap:hover .qty-badge,.qty-tap:focus-visible .qty-badge{box-shadow:0 2px 8px #41675926;text-decoration:underline}
+
+#quick-intake{display:grid;gap:10px;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+#quick-intake label{min-width:0}#quick-intake input{width:100%}#quick-intake output{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--ink-soft)}#quick-intake output:empty{display:none}
+.volunteer-line{display:flex;gap:8px;align-items:center}.volunteer-line>.line,.volunteer-line>:last-child{flex:1;min-width:0}
+[data-sort-person] .grip{position:static;flex:none;background:var(--sunken);color:var(--ink);border:1px solid var(--line);min-height:42px;min-width:42px}
+[data-sort-person].sorting,[data-stock].sorting{outline:2px solid var(--qty-sky-text);outline-offset:-2px;background:var(--qty-sky)}
+.campaign-totals{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-block:8px 16px}
+#activity-log .product-strip{overflow-wrap:anywhere}#activity-log>button{margin-block-start:12px}
+@media (prefers-reduced-motion:no-preference){
+ @keyframes qiyam-drift{0%,100%{translate:0 0}50%{translate:9px 0}}
+ @keyframes qiyam-arrive{from{opacity:.35;translate:14px 0}to{opacity:1;translate:0 0}}
+ .main[data-section=home] .date-leaf{animation:qiyam-drift 2.3s ease-in-out 2}
+ .main[data-section=home] .section-tiles .module-card{animation:qiyam-arrive .34s ease-out backwards}
+ .section-tiles .module-card:nth-child(2n){animation-delay:.08s}.section-tiles .module-card:nth-child(3n){animation-delay:.16s}
+ .next-meeting:hover .date-leaf,.next-meeting:focus-within .date-leaf{animation-play-state:paused}
+ .module-card .module-icon,.product-strip .qty-tap,.grip{transition:translate .17s ease,background-color .17s ease,box-shadow .17s ease}
+ @media(hover:hover){.module-card:hover .module-icon{translate:-4px 0}.qty-tap:hover,.grip:hover{translate:0 -2px}}
+}
+
+@media screen{
+ :root[data-theme=light]{color-scheme:light}
+ dialog,dialog .dialog-head,dialog form{background-color:var(--surface);color:var(--ink)}
+ dialog .family-step{background-color:var(--sunken);color:var(--ink)}
+ dialog .family-step[open]{background-color:var(--surface)}
+ :root[data-theme=light] dialog :is(input:not([type=checkbox],[type=radio]),textarea,select){background-color:#fff;color:var(--ink);border-color:var(--line-strong)}
+ :root[data-theme=light] dialog::backdrop{background:rgb(34 66 61 / 32%)}
+ .warehouse-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-block:8px 16px}
+}
