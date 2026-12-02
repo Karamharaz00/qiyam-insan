@@ -135,10 +135,8 @@ function dashboard(){
   const updates=records('update');
   const meeting=updates.filter(r=>r.data.meetingDate>=now).sort((a,b)=>a.data.meetingDate.localeCompare(b.data.meetingDate))[0]?.data;
   const tiles=pages.filter(k=>k!=='home').map(k=>{
-    let count=k==='access'?getMembers().length:records(directories[k]).filter(r=>!r.data.archived).length;
     const label=k==='warehouse'&&!canProducts()?'حركة الفلوس':sideLabels[k];
-    const number=num(k==='warehouse'&&!canProducts()?moneyRows().length:count);
-    return '<button class="module-card" data-action="nav" data-key="'+k+'"><span class="module-icon" aria-hidden="true"></span><strong>'+clean(label)+'</strong><small>'+number+' '+({access:'حساب',warehouse:canProducts()?'صنف':'حركة',campaigns:'فعالية',families:'أسرة',volunteers:'متطوع',donors:'متبرع',updates:'تحديث',areas:'منطقة'}[k])+'</small></button>';
+    return '<button type="button" class="module-card" data-action="nav" data-key="'+k+'"><span class="module-icon" aria-hidden="true"></span><strong>'+clean(label)+'</strong><i class="section-arrow" aria-hidden="true"></i></button>';
   }).join('');
   const own=records('volunteer').find(r=>r.data.email===getViewer().email);
   const today=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Cairo'}).format(new Date());
@@ -198,6 +196,8 @@ function navigation(){
  const items=[...nav.querySelectorAll('[data-key]')];
  const current=nav.querySelector('[aria-current]')?.dataset.key;
  main.dataset.section=current;
+ const tools=main.querySelector('.top-tools');
+ if(tools){tools.insertAdjacentHTML('afterbegin',"<button type=\"button\" data-theme-switch aria-label=\"الوضع الداكن\" title=\"تبديل المظهر\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"><path class=\"moon\" d=\"M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z\"/><g class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></g></svg></button>");tools.firstElementChild.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'))}
  for(const item of items){
    item.classList.toggle('dock-item',['home','families','warehouse','volunteers'].includes(item.dataset.key));
    const icon=main.querySelector('.module-card[data-key="'+item.dataset.key+'"] .module-icon');
