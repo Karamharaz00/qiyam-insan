@@ -332,3 +332,13 @@ button.fine-chip:focus-visible{outline:2px solid var(--iris);outline-offset:2px}
 .docs-hint{margin-top:10px}
 .boot-fail{display:grid;justify-items:center;gap:14px;max-width:340px;text-align:center;padding:24px}
 .boot-fail p{color:var(--ink-soft)}
+
+.section-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:.65rem;margin-block:1rem}
+.section-tiles .tile{min-height:56px;background:#edf6f2;color:#184c43;border:1px solid #bddad0}
+.grip{touch-action:none;cursor:grab;border:1px solid #bccac7;border-radius:.5rem;background:white;color:#194c43;min-width:44px;min-height:44px;font-size:20px}
+.grip:active{cursor:grabbing}
+.stock-card{position:relative;padding-inline-end:60px}
+.stock-card>.grip{position:absolute;inset-inline-end:8px;top:8px}
+.form-heading{border-bottom:1px solid #c8d5cf;padding-block:.5rem}
+#event-products tr[hidden]{display:none}
+
