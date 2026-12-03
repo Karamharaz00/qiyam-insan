@@ -4,13 +4,20 @@ export function workspaceFeatures({dailyWork,openAssistant,refreshStock,notify,n
 function stockCards(){
   return named(stockList(),row=>{
     const d=row.data;
-    const missing=Math.max(0,Math.round(((d.target||0)-stockQuantity(d))*1000)/1000);
     const amount=stockQuantity(d),unit=clean(stockUnit(d));
-    const target=d.target!==''&&d.target!=null;
-    return '<article class="product-strip" data-stock="'+clean(row.id)+'"><header><h3>'+clean(d.name)+'</h3><div class="strip-actions">'+(stockSort==='manual'?moveHandle():'')+(editStock()?button('تعديل','warehouse-edit','secondary small',row.id):'')+'</div></header><div class="qty-group">'+
-      (editStock()?'<button type="button" class="qty-tap" data-action="stock-count-edit" data-key="'+clean(row.id)+'" title="تعديل الكمية الموجودة">'+qtyBadge('في المخزن',num(amount)+' '+unit,amount?'mint':'sand')+'</button>':qtyBadge('في المخزن',num(amount)+' '+unit,amount?'mint':'sand'))+(target?qtyBadge('المستهدف',num(d.target)+' '+unit,'sky'):'')+
-      (target?qtyBadge('ناقص للمستهدف',num(missing)+' '+unit,missing?'sand':'mint'):'')+
-      '</div><details class="product-details"><summary>تفاصيل الصنف</summary><div>'+clean(stockCaption(d))+' · '+clean(stockState(d))+' · '+(hasPrice(d)?moneyValue(d.unitPrice)+' / '+unit+' · تكلفة الموجود '+moneyValue(d.unitPrice*amount):'السعر غير مسجّل')+(target?' · المستهدف '+num(d.target)+' '+unit:'')+(editStock()?deleteButton(row.id):'')+'</div></details></article>';
+    const target=d.target!==''&&d.target!=null&&Number(d.target)>0;
+    const missing=target?Math.max(0,Math.round((Number(d.target)-amount)*1000)/1000):0;
+    const tone=!amount?'out':target&&missing?'low':'ok';
+    const pct=target?Math.min(100,Math.round(100*amount/Number(d.target))):0;
+    const qty='<b>'+num(amount)+'</b><small>'+unit+'</small>';
+    const pen='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
+    return '<article class="product-strip stock-row '+tone+'" data-stock="'+clean(row.id)+'">'+
+      '<div class="sr-main"><h3>'+clean(d.name)+'</h3><small>'+clean(stockCaption(d))+(hasPrice(d)?' · '+moneyValue(d.unitPrice)+' لل'+unit:'')+'</small></div>'+
+      (editStock()?'<button type="button" class="sr-qty" data-action="stock-count-edit" data-key="'+clean(row.id)+'" aria-label="عدّل الكمية الموجودة من '+clean(d.name)+'">'+qty+'</button>':'<span class="sr-qty">'+qty+'</span>')+
+      '<div class="sr-tools">'+(stockSort==='manual'?moveHandle():'')+(editStock()?'<button type="button" class="pen" data-action="warehouse-edit" data-key="'+clean(row.id)+'" aria-label="تعديل '+clean(d.name)+'" title="تعديل">'+pen+'</button>':'')+'</div>'+
+      (target?'<div class="sr-goal"><div class="sr-bar" role="progressbar" aria-label="المتوفر من المستهدف" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div><small>'+(missing?'ناقص <b>'+num(missing)+' '+unit+'</b> عشان نوصل '+num(d.target):'وصلنا المستهدف '+num(d.target))+'</small></div>':(!amount?'<div class="sr-goal"><small class="sr-out">خلص من المخزن</small></div>':''))+
+      (editStock()?'<details class="product-details"><summary>المزيد</summary><div>'+clean(stockState(d))+' · '+(hasPrice(d)?'تكلفة الموجود '+moneyValue(d.unitPrice*amount):'السعر مش متسجّل')+deleteButton(row.id)+'</div></details>':'')+
+      '</article>';
   });
 
 }
@@ -82,7 +89,7 @@ function stockList(){
   return list;
 }
 function warehouseProducts(){
-  return (editStock()?panel('إضافة وارد سريع','<form id="quick-intake"><label>اكتب الكمية والصنف<input name="sentence" required maxlength="120" placeholder="جالنا ٣٠٠ رز" autocomplete="off"></label><button type="submit" class="btn">أضف للمخزن</button><output aria-live="polite"></output></form>'):'' )+panel('أصناف المخزن','<div class="tools">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
+  return (editStock()?panel('إضافة وارد سريع','<form id="quick-intake"><label>اكتب الكمية والصنف<input name="sentence" required maxlength="120" placeholder="جالنا ٣٠٠ رز" autocomplete="off"></label><button type="submit" class="btn">أضف للمخزن</button><output aria-live="polite"></output></form>'):'' )+panel('أصناف المخزن','<div class="tools stock-tools">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
     select('stockFilter','الحالة',[['','كل الحالات'],...['متوفر','نفد','غير متوفر'].map(s=>[s,s])],stockFilter)+
     select('stockSort','ترتيب حسب',[['manual','ترتيبي على الجهاز'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['name','الاسم']],stockSort)+'</div><div id="stock-list">'+stockCards()+'</div>',editStock()?button('+ إضافة صنف','warehouse-edit'):'');
 }
