@@ -776,3 +776,35 @@ span.sr-qty{cursor:default}
 .list .row .actions{width:auto!important}
 @media(max-width:380px){.list .row{flex-wrap:wrap}.list .row .actions{width:100%!important}}
 :root[data-theme=dark] :is(.gate-logo,main.loading img){background:#f8f8f3;border-radius:26px;padding:12px 16px;box-shadow:0 10px 30px #0006}
+/* v31 motion */
+@media (prefers-reduced-motion:no-preference){
+ .main.page-enter>*{animation:pageIn .5s cubic-bezier(.2,.8,.2,1) both}
+ .main.page-enter>*:nth-child(2){animation-delay:.04s}.main.page-enter>*:nth-child(3){animation-delay:.08s}.main.page-enter>*:nth-child(4){animation-delay:.12s}.main.page-enter>*:nth-child(5){animation-delay:.16s}.main.page-enter>*:nth-child(n+6){animation-delay:.2s}
+ .main.page-enter :is(.stock-row,.event-row,.family,.module-card,.list>.row,.ab-row,.day-task){animation:itemIn .45s cubic-bezier(.2,.8,.2,1) both}
+ .main.page-enter :is(.stock-row,.event-row,.family,.module-card,.list>.row,.ab-row,.day-task):nth-child(2){animation-delay:.05s}
+ .main.page-enter :is(.stock-row,.event-row,.family,.module-card,.list>.row,.ab-row,.day-task):nth-child(3){animation-delay:.1s}
+ .main.page-enter :is(.stock-row,.event-row,.family,.module-card,.list>.row,.ab-row,.day-task):nth-child(4){animation-delay:.15s}
+ .main.page-enter :is(.stock-row,.event-row,.family,.module-card,.list>.row,.ab-row,.day-task):nth-child(5){animation-delay:.2s}
+ .main.page-enter :is(.stock-row,.event-row,.family,.module-card,.list>.row,.ab-row,.day-task):nth-child(n+6){animation-delay:.25s}
+ .hero .canopy g{transform-box:fill-box;transform-origin:center;animation:leafSway 6s ease-in-out infinite}
+ .hero .canopy g:nth-child(2n){animation-duration:7.5s;animation-delay:-2s}
+ .hero .canopy g:nth-child(3n){animation-duration:9s;animation-delay:-4s}
+ dialog[open]{animation:dialogIn .28s cubic-bezier(.2,.9,.3,1.15) both}
+ dialog[open]::backdrop{animation:fadeIn .25s ease both}
+ #notice:not(:empty),#notice .toast{animation:toastIn .35s cubic-bezier(.2,.9,.3,1.2) both}
+ aside nav [aria-current=page] svg{animation:navPop .45s cubic-bezier(.2,1.6,.4,1) both}
+ .btn,.chip,.sticker-pick,.pen,.sr-qty{transition:transform .15s ease,background-color .2s,box-shadow .2s}
+ .btn:active,.chip:active,.pen:active,.sr-qty:active{transform:scale(.95)}
+ .sr-qty:hover,.pen:hover{transform:translateY(-1px)}
+ .finder input:focus{box-shadow:0 0 0 4px color-mix(in srgb,var(--iris) 22%,transparent);transition:box-shadow .2s}
+}
+@keyframes pageIn{from{opacity:0;transform:translateY(14px)}}
+@keyframes itemIn{from{opacity:0;transform:translateY(10px) scale(.985)}}
+@keyframes leafSway{50%{transform:rotate(7deg) translateY(-3px)}}
+@keyframes dialogIn{from{opacity:0;transform:translateY(16px) scale(.97)}}
+@keyframes fadeIn{from{opacity:0}}
+@keyframes toastIn{from{opacity:0;transform:translateY(18px) scale(.96)}}
+@keyframes navPop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+.grip{display:none!important}
+/* dark mode: my-day goal card */
+:root[data-theme=dark] .day-goal{background:linear-gradient(150deg,#3a3020,var(--surface))}

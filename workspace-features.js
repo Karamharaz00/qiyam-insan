@@ -73,7 +73,7 @@ function shortageCost(item){
 }
 const hasPrice=d=>d.unitPrice!==''&&d.unitPrice!=null;
 const stockState=d=>stockQuantity(d)>0?'متوفر':d.everAvailable?'نفد':'غير متوفر';
-let stockSort='manual', stockFilter='', stockQuery='';
+let stockSort='need', stockFilter='', stockQuery='';
 const orderKey=()=>'qiyam-stock-order:'+getViewer().email;
 const norm=s=>String(s??'').toLowerCase().normalize('NFKD').replace(/[\u064b-\u065f\u0670]/g,'').trim();
 function orderedProducts(){
@@ -84,6 +84,7 @@ function orderedProducts(){
 }
 function stockList(){
   const list=orderedProducts().filter(({data})=>(!stockFilter||stockFilter===stockState(data))&&norm(data.name).includes(norm(stockQuery)));
+  if(stockSort==='need'){const lvl=d=>{const q=stockQuantity(d);if(!q)return 0;const t=Number(d.target)||0;return t&&q<t?1:2};list.sort((a,b)=>lvl(a.data)-lvl(b.data)||a.data.name.localeCompare(b.data.name,'ar'))}
   if(stockSort==='name')list.sort((a,b)=>a.data.name.localeCompare(b.data.name,'ar'));
   if(['low','high'].includes(stockSort))list.sort((a,b)=>Number(hasPrice(b.data))-Number(hasPrice(a.data))||(Number(a.data.unitPrice)-Number(b.data.unitPrice))*(stockSort==='low'?1:-1));
   return list;
@@ -91,15 +92,13 @@ function stockList(){
 function warehouseProducts(){
   return (editStock()?panel('إضافة وارد سريع','<form id="quick-intake"><label>اكتب الكمية والصنف<input name="sentence" required maxlength="120" placeholder="جالنا ٣٠٠ رز" autocomplete="off"></label><button type="submit" class="btn">أضف للمخزن</button><output aria-live="polite"></output></form>'):'' )+panel('أصناف المخزن','<div class="tools stock-tools">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
     select('stockFilter','الحالة',[['','كل الحالات'],...['متوفر','نفد','غير متوفر'].map(s=>[s,s])],stockFilter)+
-    select('stockSort','ترتيب حسب',[['manual','ترتيبي على الجهاز'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['name','الاسم']],stockSort)+'</div><div id="stock-list">'+stockCards()+'</div>',editStock()?button('+ إضافة صنف','warehouse-edit'):'');
+    select('stockSort','ترتيب حسب',[['need','الناقص الأول'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['name','الاسم']],stockSort)+'</div><div id="stock-list">'+stockCards()+'</div>',editStock()?button('+ إضافة صنف','warehouse-edit'):'');
 }
-function moveHandle(){
-  return '<button type="button" class="grip" aria-label="اسحب للترتيب أو استخدم سهم أعلى وأسفل" title="اسحب أو استخدم سهم أعلى وأسفل">↕</button>';
-}
+function moveHandle(){return ''}
 function peopleKey(){return 'qiyam-volunteers-order:'+getViewer().email}
 function orderedPeople(rows,id){
  let saved=[];try{saved=JSON.parse(localStorage.getItem(peopleKey())||'[]')}catch{}
- const rank=new Map(saved.map((key,i)=>[key,i]));return [...rows].sort((a,b)=>(rank.get(id(a))??Infinity)-(rank.get(id(b))??Infinity));
+ const nm=r=>String(r?.data?.name??r?.name??'');return [...rows].sort((a,b)=>nm(a).localeCompare(nm(b),'ar'));
 }
 function moveProduct(source,dest){
   if(!source||!dest||source===dest||source.parentNode!==dest.parentNode)return;
@@ -229,11 +228,13 @@ function organizeFamily(form){
  grid.prepend(tail);
  form.addEventListener('invalid',e=>{const step=e.target.closest('.family-step');if(step)step.open=true},true);
 }
+let lastSection='';
 function navigation(){
  const nav=document.querySelector('aside nav'),main=document.querySelector('main.main');
  const items=[...nav.querySelectorAll('[data-key]')];
  const current=nav.querySelector('[aria-current]')?.dataset.key;
  main.dataset.section=current;
+ if(lastSection!==current){main.classList.add('page-enter');lastSection=current}
  if(current==='warehouse'&&editStock())bindIntake(main.querySelector('#quick-intake'),{rows:()=>records('warehouse'),save:saveRecord,refresh:refreshStock,notify,qty:stockQuantity,unit:stockUnit,create:entry=>{
    warehouseForm();const fields=box.querySelector('form').elements;fields.name.value=entry.name;fields.quantity.value=entry.amount;
    if(entry.unit)fields.packUnit.value=entry.unit;syncWarehouse(box.querySelector('form'));fields.packUnit.focus();
