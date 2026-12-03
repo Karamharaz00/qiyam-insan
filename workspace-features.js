@@ -173,6 +173,7 @@ function dashboard(){
     (meeting?'<p>'+clean([meeting.meetingDate.slice(11,16),meeting.place,meeting.notes].filter(Boolean).join(' · '))+'</p>':'')+
     (meeting?button('عرض التحديثات','nav','meeting-action','updates'):editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action'):button('تحديثات الفريق','nav','meeting-action','updates'))+
     '</div><div class="date-leaf"><span>'+clean(month)+'</span><b>'+num(stamp.getUTCDate())+'</b><small>'+clean(meeting?'موعد الفريق':'اليوم')+'</small></div></section>'+
+    dailyWork.day()+
 
     '<h2 class="section-title">أقسام الفريق</h2><div class="section-tiles">'+tiles+'</div>'+
     (canMoney()?panel('رصيد الفريق',stat('المتاح',moneyValue(cash(moneyRows())))):'')+

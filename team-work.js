@@ -15,9 +15,20 @@ export function teamWork({records,byId,can,ownEmail,targets,dialog,button,select
  function day(){
   const own=records('volunteer').find(r=>r.data.email&&r.data.email===ownEmail());
   const summary=own&&targets().find(t=>t.volunteer===own.id);
-  const manager=can('updates');const jobs=records('update').filter(r=>r.data.task&&(manager||own&&r.data.recipient===own.id)).sort((a,b)=>Number(a.data.state==='done')-Number(b.data.state==='done')||a.data.due.localeCompare(b.data.due));
-  return panel('يومي في الفريق',(summary?line('المتبقي من تارجتي',money(Math.max(0,summary.target+summary.fines*summary.fine-summary.paid)),button('فتح التارجت','jump-target','secondary small')):'')+
-    (jobs.length?jobs.map(r=>line(r.data.name,[r.data.recipientLabel,'التسليم '+r.data.due,r.data.state==='done'?'تمت':'مفتوحة'].filter(Boolean).join(' · '),manager?button('تعديل المهمة','task-add','secondary small',r.id):button('تفاصيل المهمة','task-view','secondary small',r.id))).join(''):line('مهامي',own?'مفيش مهام مفتوحة عليك.':'ظهور مهامك هنا يحتاج ربط سجل المتطوع بإيميل دخولك.')),can('updates')?button('+ إسناد مهمة','task-add','secondary small'):'');
+  const manager=can('updates');
+  const jobs=records('update').filter(r=>r.data.task&&(manager||own&&r.data.recipient===own.id)).sort((a,b)=>Number(a.data.state==='done')-Number(b.data.state==='done')||String(a.data.due).localeCompare(String(b.data.due)));
+  const open=jobs.filter(r=>r.data.state!=='done');
+  let goal='';
+  if(summary){
+   const need=summary.target+summary.fines*summary.fine,left=Math.max(0,need-summary.paid),over=summary.paid-need,pct=need>0?Math.min(100,Math.round(100*summary.paid/need)):100;
+   goal='<button type="button" class="day-goal'+(left?'':' done')+'" data-action="jump-target" style="--p:'+pct+'"><span class="day-ring" aria-hidden="true"><b>'+num(pct)+'٪</b></span><span class="day-goal-text"><small>تارجتي</small><strong>'+(left?'فاضل '+money(left):over>0?'عدّيت التارجت بـ '+money(over):'خلّصت التارجت')+'</strong><em>دفعت '+money(summary.paid)+' من '+money(need)+'</em></span></button>';
+  }
+  const today=date();
+  const rows=jobs.slice(0,4).map(r=>{const d=r.data,done=d.state==='done',late=!done&&d.due&&d.due<today;
+   return '<li class="day-task'+(done?' done':'')+(late?' late':'')+'"><span class="day-dot" aria-hidden="true"></span><span class="day-task-text"><strong>'+clean(d.name)+'</strong><small>'+[manager?clean(d.recipientLabel||''):'',d.due?(late?'متأخرة · ':'')+'التسليم '+clean(new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',timeZone:'UTC'}).format(new Date(d.due+'T00:00:00Z'))):'',done?'تمت':''].filter(Boolean).join(' · ')+'</small></span>'+button(manager?'تعديل':'تفاصيل',manager?'task-add':'task-view','ghost small',r.id)+'</li>'}).join('');
+  const more=jobs.length>4?'<p class="day-more">و'+num(jobs.length-4)+' مهام تانية في «تحديثات الفريق».</p>':'';
+  const tasks='<div class="day-tasks"><div class="day-tasks-head"><strong>'+(manager?'مهام الفريق':'مهامي')+'</strong><span class="day-count">'+(open.length?num(open.length)+' مفتوحة':'مفيش مفتوح')+'</span></div>'+(rows?'<ul>'+rows+'</ul>'+more:'<p class="day-empty">'+(own||manager?'مفيش مهام مفتوحة دلوقتي.':'مهامك هتظهر هنا لما الأدمن يربط اسمك بإيميل دخولك.')+'</p>')+'</div>';
+  return '<section class="panel day-card" aria-labelledby="day-title"><header class="day-head"><h2 id="day-title">يومي في الفريق</h2>'+(manager?button('+ مهمة','task-add','secondary small'):'')+'</header><div class="day-body'+(goal?'':' no-goal')+'">'+goal+tasks+'</div></section>';
  }
  function ready(campaign,shortageCost){
   const items=eventStock(campaign).slice().sort((a,b)=>Number(b.missing>0)-Number(a.missing>0));
