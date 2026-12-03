@@ -163,7 +163,7 @@ document.addEventListener('submit', event => {
 // Signing out clears the drafts kept on this phone.
 document.addEventListener('click', event => {
   if (event.target.closest('[data-action=logout]')) {
-    try { Object.keys(localStorage).filter(k => k.startsWith('qiyam-draft:')).forEach(k => localStorage.removeItem(k)); } catch { /* blocked */ }
+    try { Object.keys(localStorage).filter(k => k.startsWith('qiyam-draft:') || k === 'qiyam-cache').forEach(k => localStorage.removeItem(k)); } catch { /* blocked */ }
   }
 }, true);
 

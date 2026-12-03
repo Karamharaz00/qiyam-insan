@@ -16,5 +16,5 @@
   window.addEventListener('error', function (event) {
     if (event && event.filename && /\/(app|data|chunk)[^/]*\.js/.test(event.filename)) setTimeout(function () { show(message); }, 300);
   });
-  setTimeout(function () { show('التحميل خد وقت أطول من العادي. اتأكد من النت، أو افتح اللينك من Google Chrome أو Safari.'); }, 15000);
+  setTimeout(function () { show('التحميل خد وقت أطول من العادي. اتأكد من النت، أو افتح اللينك من Google Chrome أو Safari.'); }, 25000);
 })();
