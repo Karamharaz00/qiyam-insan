@@ -24,6 +24,8 @@ function parseDay(value, label) {
 
 // Family dates become plain text boxes; they turn back into real dates just before the form is saved.
 const manualNames = new Set(['birthday', 'deathDate', 'registered', 'visit']);
+const formatDigits = digits => digits.slice(0, 2) + (digits.length > 2 ? '/' + digits.slice(2, 4) : '') + (digits.length > 4 ? '/' + digits.slice(4, 8) : '');
+const calendarIcon = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>';
 function toText(input) {
   if (input.dataset.day) return;
   const iso = input.value;
@@ -33,8 +35,51 @@ function toText(input) {
   input.setAttribute('inputmode', 'numeric');
   input.setAttribute('autocomplete', 'off');
   input.setAttribute('dir', 'ltr');
-  input.placeholder = 'يوم/شهر/سنة  مثال: 15/3/2017';
-  input.value = showDay(iso);
+  input.setAttribute('maxlength', '10');
+  input.placeholder = 'يوم/شهر/سنة';
+  input.value = showDay(iso).replace(/^(\d)\//, '0$1/').replace(/\/(\d)\//, '/0$1/');
+  // Typing: only the numbers are typed, the slashes come by themselves (15 → 15/ → 15/03/ → 15/03/2017).
+  input.addEventListener('beforeinput', event => {
+    if (!event.data || !/^[\/\-.\s]$/.test(event.data)) return;
+    event.preventDefault();
+    let digits = latin(input.value).replace(/\D/g, '');
+    if (digits.length === 1) digits = '0' + digits;
+    else if (digits.length === 3) digits = digits.slice(0, 2) + '0' + digits[2];
+    if (digits.length === 2 || digits.length === 4) { input.value = formatDigits(digits) + '/'; input.dispatchEvent(new Event('input', { bubbles: true })); }
+  });
+  input.addEventListener('input', event => {
+    const deleting = event.inputType?.startsWith('delete');
+    const digits = latin(input.value).replace(/\D/g, '').slice(0, 8);
+    let text = formatDigits(digits);
+    if (!deleting && (digits.length === 2 || digits.length === 4)) text += '/';
+    if (text !== input.value) input.value = text;
+  });
+  // Calendar: a small button next to the box opens the phone's date picker.
+  const wrap = document.createElement('span');
+  wrap.className = 'day-field';
+  input.before(wrap);
+  wrap.append(input);
+  const picker = document.createElement('input');
+  picker.type = 'date';
+  picker.tabIndex = -1;
+  picker.className = 'day-picker';
+  picker.max = today();
+  picker.setAttribute('aria-hidden', 'true');
+  const open = document.createElement('button');
+  open.type = 'button';
+  open.className = 'day-open';
+  open.setAttribute('aria-label', 'اختار من النتيجة');
+  open.innerHTML = calendarIcon;
+  wrap.append(picker, open);
+  open.addEventListener('click', () => {
+    try { picker.value = parseDay(input.value, '') || ''; } catch { picker.value = ''; }
+    try { picker.showPicker(); } catch { picker.focus(); picker.click(); }
+  });
+  picker.addEventListener('change', () => {
+    if (!picker.value) return;
+    input.value = showDay(picker.value).replace(/^(\d)\//, '0$1/').replace(/\/(\d)\//, '/0$1/');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
 }
 function convertDates(root) {
   root.querySelectorAll('input[type=date]').forEach(input => { if (manualNames.has(input.name)) toText(input); });
@@ -107,7 +152,7 @@ document.addEventListener('submit', event => {
     days.forEach((input, i) => { input.type = 'date'; input.value = values[i]; });
     form.__saved = true;
     // Back to text right after the app has read the values, in case the save fails and the form stays open.
-    setTimeout(() => days.forEach(input => { if (input.isConnected) { const iso = input.value; input.type = 'text'; input.value = showDay(iso); } }), 0);
+    setTimeout(() => days.forEach(input => { if (input.isConnected) { const iso = input.value; input.type = 'text'; input.value = showDay(iso).replace(/^(\d)\//, '0$1/').replace(/\/(\d)\//, '/0$1/'); } }), 0);
   } catch (e) {
     event.preventDefault();
     event.stopImmediatePropagation();

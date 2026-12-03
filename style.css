@@ -485,3 +485,8 @@ aside nav button:not([aria-current]):hover{background:#e4f2e9;color:#143e39}
 .draft-note{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#fff4cc;color:#5c4300;font-size:14px}
 input[data-day]{text-align:right;font-variant-numeric:tabular-nums}
 input[data-day]::placeholder{text-align:right}
+.day-field{position:relative;display:block}
+.day-field input[data-day]{padding-right:52px;width:100%}
+.day-field .day-open{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:40px;height:40px;border:0;border-radius:10px;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer;opacity:.75}
+.day-field .day-open:hover,.day-field .day-open:focus-visible{opacity:1;background:rgba(0,0,0,.05)}
+.day-field .day-picker{position:absolute;right:6px;bottom:0;width:40px;height:2px;opacity:0;pointer-events:none;border:0;padding:0}
