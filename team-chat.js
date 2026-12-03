@@ -391,11 +391,13 @@ async function loadMyAvatar(){
  try{const rows=await app.request('/rest/v1/profiles?select=avatar&user_id=eq.'+me());if(rows&&rows[0]&&rows[0].avatar){window.qiyamMyAvatar=rows[0].avatar;const a=document.querySelector('.account .avatar');if(a)a.innerHTML='<img src="'+esc(window.qiyamAvatarUrl(rows[0].avatar))+'" alt="" width="40" height="40">'}}catch{}
 }
 
+let installed=false;
 export function installChat(api){
+ if(installed)return;installed=true;
  app=api;
  window.qiyamChatMount=()=>{leaveCheck();mount()};
  window.addEventListener('qiyam-chat',realtime);
- document.addEventListener('click',e=>{if(e.target.closest('[data-avatar-change]')){e.preventDefault();changeAvatar()}});
+ window.qiyamChangeAvatar=changeAvatar;
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(onChat())catchUp().then(()=>markRead()).catch(()=>{});else countUnread()}});
  if(app.demo)window.addEventListener('storage',e=>{if(e.key===demoKey)catchUp().catch(()=>{})});
  countUnread();loadMyAvatar();
