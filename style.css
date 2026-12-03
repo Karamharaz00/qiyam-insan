@@ -695,3 +695,27 @@ html.in-chat .jump-links{display:none}
 @media(prefers-reduced-motion:no-preference){.day-ring{animation:ringIn .9s cubic-bezier(.2,.8,.2,1) both}}
 @property --p{syntax:'<number>';inherits:true;initial-value:0}
 @keyframes ringIn{from{--p:0}}
+/* v28 assistant */
+dialog:has(.assistant-thread){width:min(560px,96vw);padding:16px}
+.assistant-id{display:flex;align-items:center;gap:10px}
+.assistant-mark{width:40px;height:40px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:20px;color:#fff;background:linear-gradient(140deg,#1f7a6c,#164b49);box-shadow:0 4px 12px #164b4940}
+.assistant-head h2{margin:0;font-size:18px}.assistant-head small{color:var(--muted);font-size:12.5px}
+.assistant-thread{display:flex;flex-direction:column;gap:8px;max-height:min(52dvh,460px);min-height:160px;overflow-y:auto;margin:14px 0 10px;padding:12px;border-radius:18px;background:var(--sunken)}
+.a-msg{max-width:88%;padding:9px 13px;border-radius:16px;font-size:14.5px;line-height:1.65;overflow-wrap:anywhere;box-shadow:0 1px 1.5px #0000001a}
+.a-msg.bot{align-self:flex-start;background:var(--surface);border-start-start-radius:5px}
+.a-msg.me{align-self:flex-end;background:#d7f2dc;color:#123d2a;border-start-end-radius:5px}
+:root[data-theme=dark] .a-msg.me{background:#1e4a35;color:#dcf7e6}
+.a-msg .a-jump{display:flex;margin-top:8px}
+@media(prefers-reduced-motion:no-preference){.a-msg{animation:msgIn .25s ease-out both}}
+.dots{display:inline-flex;gap:4px;padding:4px 2px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:pulse 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+.assistant-chips{display:flex;gap:6px;margin:0 0 10px;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px;scrollbar-width:none}
+.assistant-chips .chip{flex:none;font:inherit;font-size:13px;padding:7px 13px;border-radius:20px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;white-space:nowrap}
+.assistant-chips .chip:hover{background:var(--leaf-soft)}
+.assistant-form{display:flex;gap:8px;align-items:flex-end;margin:0}
+.assistant-form textarea{flex:1;resize:none;font:inherit;font-size:15px;line-height:1.45;padding:10px 14px;border-radius:20px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);min-height:44px;max-height:120px}
+.assistant-form .btn{border-radius:22px;min-height:44px}
+.assistant-note{margin:8px 2px 0;font-size:11.5px;color:var(--muted)}
+.assistant-launch{display:inline-flex;align-items:center;gap:6px;padding-inline:6px 14px!important;background:linear-gradient(140deg,#1f7a6c,#164b49)!important;color:#fff!important;border:0!important;box-shadow:0 4px 12px #164b4933}
+.ask-mark{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#ffffff26;font-weight:800;font-size:13px}
+.top-tools{display:flex;align-items:center;gap:8px}
+@media(max-width:600px){.assistant-thread{max-height:44dvh}dialog:has(.assistant-thread){padding:12px}}
