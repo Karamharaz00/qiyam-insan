@@ -261,7 +261,7 @@ function navigation(){
    menu.append(tray);tools.append(menu);
  }
  for(const item of items){
-   item.classList.toggle('dock-item',['home','families','warehouse','volunteers'].includes(item.dataset.key));
+   item.classList.toggle('dock-item',['home','families','warehouse','volunteers','chat'].includes(item.dataset.key));
    const icon=main.querySelector('.module-card[data-key="'+item.dataset.key+'"] .module-icon');
    if(icon)icon.append(item.querySelector('svg').cloneNode(true));
  }
