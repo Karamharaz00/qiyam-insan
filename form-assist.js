@@ -1,0 +1,128 @@
+// Form helpers that work on any dialog of the app:
+// 1) dates are typed by hand (day/month/year), in Arabic or English digits;
+// 2) whatever is typed is kept on this phone until it is saved, so closing a form by mistake loses nothing.
+const dialog = () => document.querySelector('dialog#dialog') || document.querySelector('dialog');
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const latin = value => String(value || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+const showDay = iso => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || ''); return m ? Number(m[3]) + '/' + Number(m[2]) + '/' + m[1] : (iso || ''); };
+const labelOf = input => (input.closest('label')?.childNodes[0]?.textContent || 'التاريخ').trim();
+
+function parseDay(value, label) {
+  const raw = latin(value).trim();
+  if (!raw) return '';
+  let m = /^(\d{1,2})\s*[\/\-.\s]\s*(\d{1,2})\s*[\/\-.\s]\s*(\d{4})$/.exec(raw);
+  if (!m) { const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw); if (iso) m = [raw, iso[3], iso[2], iso[1]]; }
+  if (!m) throw Error(label + ': اكتبه كده يوم/شهر/سنة، مثلًا 15/3/2017.');
+  const day = Number(m[1]), month = Number(m[2]), year = Number(m[3]);
+  const check = new Date(Date.UTC(year, month - 1, day));
+  if (year < 1900 || check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day)
+    throw Error(label + ': التاريخ ده مش موجود. راجع اليوم والشهر.');
+  const iso = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+  if (iso > today()) throw Error(label + ': التاريخ ده لسه مجاش.');
+  return iso;
+}
+
+// Family dates become plain text boxes; they turn back into real dates just before the form is saved.
+const manualNames = new Set(['birthday', 'deathDate', 'registered', 'visit']);
+function toText(input) {
+  if (input.dataset.day) return;
+  const iso = input.value;
+  input.dataset.day = '1';
+  input.type = 'text';
+  input.removeAttribute('max');
+  input.setAttribute('inputmode', 'numeric');
+  input.setAttribute('autocomplete', 'off');
+  input.setAttribute('dir', 'ltr');
+  input.placeholder = 'يوم/شهر/سنة  مثال: 15/3/2017';
+  input.value = showDay(iso);
+}
+function convertDates(root) {
+  root.querySelectorAll('input[type=date]').forEach(input => { if (manualNames.has(input.name)) toText(input); });
+}
+
+// Drafts.
+const draftKey = form => {
+  const title = form.querySelector('#dialog-title')?.textContent?.trim() || '';
+  const id = form.querySelector('[data-action=record-delete]')?.dataset.key || 'new';
+  return title ? 'qiyam-draft:' + title + ':' + id : '';
+};
+const fields = form => [...form.querySelectorAll('input[name],select[name],textarea[name]')].filter(el => !['file', 'password', 'hidden', 'submit'].includes(el.type));
+const snapshot = form => ({ rows: form.querySelectorAll('#entries > fieldset').length, values: fields(form).map(el => el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value) });
+const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+const drop = key => { try { localStorage.removeItem(key); } catch { /* storage full or blocked */ } };
+
+function restore(form, key, initial) {
+  const saved = read(key);
+  if (!saved || JSON.stringify({ rows: saved.rows, values: saved.values }) === initial) return;
+  const entries = form.querySelector('#entries');
+  const add = form.querySelector('[data-action=child-add]');
+  if (entries && add) {
+    let rows = entries.querySelectorAll(':scope > fieldset').length;
+    while (rows < saved.rows) { add.click(); rows++; }
+    while (rows > saved.rows) { entries.querySelector(':scope > fieldset:last-of-type')?.remove(); rows--; }
+    convertDates(form);
+  }
+  const list = fields(form);
+  if (list.length !== saved.values.length) return;
+  list.forEach((el, i) => { if (el.type === 'checkbox' || el.type === 'radio') el.checked = Boolean(saved.values[i]); else el.value = saved.values[i] ?? ''; });
+  const note = document.createElement('div');
+  note.className = 'draft-note';
+  note.setAttribute('role', 'status');
+  note.innerHTML = '<span>رجّعتلك اللي كنت كاتبه ومحفظتوش.</span><button type="button" class="btn ghost small">ابدأ من جديد</button>';
+  note.querySelector('button').addEventListener('click', () => { drop(key); form.__dropOnClose = true; dialog()?.close(); });
+  form.querySelector('.form-grid')?.before(note);
+}
+
+function watch(form) {
+  if (form.__assist) return;
+  form.__assist = true;
+  convertDates(form);
+  const key = draftKey(form);
+  if (!key) return;
+  const initial = JSON.stringify(snapshot(form));
+  restore(form, key, initial);
+  let timer = 0;
+  const store = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!form.isConnected) return;
+      const now = snapshot(form);
+      try { JSON.stringify(now) === initial ? drop(key) : localStorage.setItem(key, JSON.stringify({ ...now, at: Date.now() })); } catch { /* storage full */ }
+    }, 250);
+  };
+  form.addEventListener('input', store);
+  form.addEventListener('change', store);
+  form.addEventListener('click', event => { if (event.target.closest('[data-action=child-add],[data-action=remove-entry]')) setTimeout(() => { convertDates(form); store(); }, 50); });
+  const box = dialog();
+  box?.addEventListener('close', () => { clearTimeout(timer); if ((form.__saved && !form.querySelector('.error')?.textContent) || form.__dropOnClose) drop(key); }, { once: true });
+}
+
+// Before the app reads a form: check every hand-typed date and hand it over as a real date.
+document.addEventListener('submit', event => {
+  const form = event.target;
+  const days = [...form.querySelectorAll('input[data-day]')];
+  const error = form.querySelector('.error');
+  try {
+    const values = days.map(input => parseDay(input.value, labelOf(input)));
+    days.forEach((input, i) => { input.type = 'date'; input.value = values[i]; });
+    form.__saved = true;
+    // Back to text right after the app has read the values, in case the save fails and the form stays open.
+    setTimeout(() => days.forEach(input => { if (input.isConnected) { const iso = input.value; input.type = 'text'; input.value = showDay(iso); } }), 0);
+  } catch (e) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (error) error.textContent = e.message;
+  }
+}, true);
+
+// Signing out clears the drafts kept on this phone.
+document.addEventListener('click', event => {
+  if (event.target.closest('[data-action=logout]')) {
+    try { Object.keys(localStorage).filter(k => k.startsWith('qiyam-draft:')).forEach(k => localStorage.removeItem(k)); } catch { /* blocked */ }
+  }
+}, true);
+
+new MutationObserver(() => {
+  const form = dialog()?.querySelector('form');
+  if (form) watch(form);
+}).observe(document.body, { childList: true, subtree: true });
