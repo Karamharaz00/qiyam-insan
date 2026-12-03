@@ -1,5 +1,6 @@
 import './form-assist.js';
 import './back-nav.js';
+import './form-scan.js';
 import {loadActivity} from './stock-intake.js';
 import {teamWork} from './team-work.js';
 import {installAssistant} from './team-assistant.js';
