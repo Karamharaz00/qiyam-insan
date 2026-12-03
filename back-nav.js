@@ -35,3 +35,19 @@ addEventListener('popstate', () => {
 const start = () => { if (!leaving) arm(); };
 if (document.readyState === 'complete') start(); else addEventListener('load', start);
 document.addEventListener('click', () => { if (!leaving && !history.state?.qiyamGuard) arm(); }, true);
+
+// When a new version of the app finishes installing, switch to it right away (unless a form is open, then on close).
+if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+  let reloaded = false;
+  const reload = () => {
+    if (reloaded) return;
+    if (document.querySelector('dialog[open]')) { document.querySelector('dialog[open]').addEventListener('close', reload, { once: true }); return; }
+    reloaded = true;
+    location.reload();
+  };
+  navigator.serviceWorker.addEventListener('controllerchange', reload);
+  // Check for a new version whenever the app comes back to the screen.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) navigator.serviceWorker.getRegistration().then(r => r?.update()).catch(() => {});
+  });
+}
