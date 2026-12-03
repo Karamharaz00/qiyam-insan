@@ -1,13 +1,13 @@
-const cacheName = 'qiyam-shell-v23';
+const cacheName = 'qiyam-shell-v24';
 const files = ['./','index.html','app.js','form-assist.js','back-nav.js','form-scan.js','workspace-features.js','team-assistant.js','team-work.js','stock-intake.js','boot-check.js','config.js','realtime.js','style.css','manifest.webmanifest','logo.webp','tree.webp','favicon.png','apple-touch-icon.png','icon-192.png','icon-512.png','icon-maskable-512.png','fonts/readex-pro-arabic-wght-normal.woff2','fonts/readex-pro-latin-wght-normal.woff2'];
-self.addEventListener('install', event => {self.skipWaiting();event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files)))});
+self.addEventListener('install', event => {self.skipWaiting();event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files.map(path => new Request(path, {cache: 'reload'})))))});
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => (key.startsWith('athar-shell-')||key.startsWith('qiyam-shell-')) && key !== cacheName).map(key => caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch', event => {
   if(event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if(url.origin !== self.location.origin) return; // never cache data, files or sign-in calls
   // Opening the app is instant: the saved copy is shown at once and the newest copy is fetched in the background.
-  const refresh = (request, key) => fetch(request).then(response => {
+  const refresh = (request, key) => fetch(request.mode === 'navigate' ? new Request(request.url, {cache: 'no-cache', credentials: 'same-origin'}) : new Request(request, {cache: 'no-cache'})).then(response => {
     if(response.ok){const copy=response.clone();caches.open(cacheName).then(cache=>cache.put(key||request,copy))}
     return response;
   });
