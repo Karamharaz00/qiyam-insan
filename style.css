@@ -850,3 +850,5 @@ dialog.region-quick:not([open]){display:none}
 .avatar-edit img{border-radius:50%}
 .avatar-edit .cam{position:absolute;bottom:-2px;inset-inline-start:-2px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#1f9a55;color:#fff;box-shadow:0 0 0 3px var(--surface)}
 @media(max-width:860px){aside{flex-direction:row!important;justify-content:space-between!important}aside .brand{margin-inline-end:auto}}
+:root[data-theme=dark] .day-goal{background:var(--surface)!important;border-color:var(--line-strong)}
+:root[data-theme=dark] .day-goal.done{background:linear-gradient(150deg,#1f3d2b,var(--surface))!important}
