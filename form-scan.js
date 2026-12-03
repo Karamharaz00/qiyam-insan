@@ -43,7 +43,7 @@ async function read(file) {
   if (!token) throw Error('سجّل دخول الأول.');
   const { blob, mime } = await shrink(file);
   const response = await fetch(url.replace(/\/$/, '') + '/functions/v1/form-scan', {
-    method: 'POST', signal: AbortSignal.timeout(70000),
+    method: 'POST', signal: AbortSignal.timeout(110000),
     headers: { Authorization: 'Bearer ' + token, apikey: key, 'Content-Type': 'application/json' },
     body: JSON.stringify({ image: await toBase64(blob), mime }),
   });
