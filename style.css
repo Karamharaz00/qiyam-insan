@@ -852,3 +852,9 @@ dialog.region-quick:not([open]){display:none}
 @media(max-width:860px){aside{flex-direction:row!important;justify-content:space-between!important}aside .brand{margin-inline-end:auto}}
 :root[data-theme=dark] .day-goal{background:var(--surface)!important;border-color:var(--line-strong)}
 :root[data-theme=dark] .day-goal.done{background:linear-gradient(150deg,#1f3d2b,var(--surface))!important}
+.stats:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:700px){.stats:has(>:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}}
+.money-split{margin:4px 0 0}
+.money-entry{padding:10px 14px!important;display:grid;gap:2px}
+.money-entry .row{padding:0!important;min-height:0}
+.money-entry .money-note{margin:0;font-size:14px}

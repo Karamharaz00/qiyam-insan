@@ -182,7 +182,7 @@ function dashboard(){
     dailyWork.day()+
 
     '<h2 class="section-title">أقسام الفريق</h2><div class="section-tiles">'+tiles+'</div>'+
-    (canMoney()?panel('رصيد الفريق',stat('المتاح',moneyValue(cash(moneyRows())))):'')+
+    (canMoney()?(()=>{const rows=moneyRows(),sum=f=>Math.round(rows.filter(f).reduce((x,r)=>x+Number(r.data.quantity||0),0)*100)/100;const tp=sum(r=>r.qiyamTarget),don=sum(r=>!r.qiyamTarget&&r.data.type==='cash'),out=sum(r=>r.data.type==='expense');return panel('فلوس الفريق','<div class="stats money-split">'+stat('معانا دلوقتي',moneyValue(cash(rows)))+stat('التارجت والغرامات',moneyValue(tp))+stat('التبرعات',moneyValue(don))+stat('المصروف',moneyValue(out))+'</div>')})():'')+
 
     panel('آخر تحديثات الفريق',named(updates.slice(-4).reverse(),r=>line(r.data.name,[r.data.meetingDate?.replace('T',' '),r.data.notes].filter(Boolean).join(' · '))),button('كل التحديثات','nav','secondary small','updates'));
 }
@@ -241,7 +241,7 @@ function navigation(){
  }});
 
  const tools=main.querySelector('.top-tools');
- const quickActions={warehouse:['warehouse-edit','cash-add'],campaigns:['campaign-edit','receipt-goods','receipt-cash','receipt-expense'],volunteers:['volunteer-edit','attendance-day','target-pay'],donors:['donor-edit'],areas:['region-edit'],updates:['task-add','update-edit','meeting-edit']};
+ const quickActions={warehouse:['warehouse-edit','cash-add'],campaigns:['campaign-edit','receipt-goods'],volunteers:['volunteer-edit','attendance-day','target-pay'],donors:['donor-edit'],areas:['region-edit'],updates:['task-add','update-edit','meeting-edit']};
  if(tools&&quickActions[current]){
    const menu=document.createElement('details');menu.className='context-add';
    const label=document.createElement('summary');label.textContent='＋ إضافة';menu.append(label);
