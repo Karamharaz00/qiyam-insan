@@ -902,3 +902,53 @@ dialog.region-quick:not([open]){display:none}
 .chat-photo.sticker-photo{max-width:150px;background:transparent}.sticker-photo img{object-fit:contain}
 .sticker-sound{margin-block-start:6px}
 @media(prefers-reduced-motion:no-preference){@keyframes qiyam-sticker-hop{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(-8deg)}}.sticker-moving .sticker-emoji{display:inline-block;animation:qiyam-sticker-hop .55s ease-in-out 3}}
+
+/* Keep list filters on one track while preserving touch access on narrow screens. */
+main .tools, .quantity-filters, .stock-tools.quantity-filters, .warehouse-tabs{
+ display:flex!important;flex-wrap:nowrap;align-items:flex-end;gap:8px;max-width:100%;
+ overflow-x:auto;overscroll-behavior-inline:contain;padding-block:2px 6px;
+}
+main .tools>*{flex:0 0 auto;min-width:0;margin:0}
+main .tools>label{display:grid;gap:4px;font-size:.82rem}
+.quantity-filters :is(select,input){width:auto;max-width:13rem;min-height:42px}
+.quantity-filters input[type=search]{width:12.5rem;max-width:54vw}
+.quantity-filters .btn,.warehouse-tabs .btn{white-space:nowrap;flex-shrink:0}
+.quantity-table{
+ width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;background:var(--surface);
+ border:1px solid var(--line);border-radius:13px;text-align:start;
+}
+.quantity-table :is(th,td){padding:9px 8px;text-align:start;vertical-align:top;overflow-wrap:anywhere}
+.quantity-table thead th{background:var(--sunken);font-size:.8rem;color:var(--ink-soft);vertical-align:middle}
+.quantity-table thead th:first-child{border-start-start-radius:12px;width:39%}
+.quantity-table thead th:last-child{border-start-end-radius:12px}
+.quantity-table thead th:not(:first-child),.quantity-table td{text-align:center}
+.quantity-table tbody tr+tr :is(td,th){border-top:1px solid var(--line)}
+.quantity-table tbody th{font-weight:400}
+.quantity-table tbody th>strong{display:block;line-height:1.35;color:var(--ink)}
+.quantity-table tbody th>small{display:block;color:var(--muted);margin-block:2px 0}
+.quantity-table tbody tr[hidden]{display:none}
+.quantity-value{font-variant-numeric:tabular-nums;font-weight:650}
+.quantity-status{display:inline-block;max-width:100%;border-radius:8px;padding:3px 6px;font-size:.77rem;line-height:1.35;color:var(--ink-soft);background:var(--sunken)}
+.quantity-status.good{background:var(--qty-mint);color:var(--qty-mint-text)}
+.quantity-status.warn{background:var(--qty-sand);color:var(--qty-sand-text)}
+.quantity-edit{display:inline-grid;place-items:center;border:1px solid var(--line);background:var(--sunken);color:var(--ink);border-radius:8px;font:inherit;min-height:36px;min-width:34px;padding:2px 5px}
+.quantity-edit:hover,.quantity-edit:focus-visible{border-color:currentColor}
+.quantity-more{font-size:.75rem;color:var(--ink-soft);margin-block-start:3px}
+.quantity-more summary,.component-search summary{cursor:pointer}
+.quantity-more>div{margin-block-start:4px;font-size:.77rem;line-height:1.65}
+.quantity-actions{display:flex;flex-wrap:wrap;gap:4px;margin-block-start:5px}
+.quantity-foot{margin-block:7px 0}
+#stock-list,#event-products{display:revert}
+.component .campaign-component-fields{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:7px 10px}
+.campaign-component-fields :is(input,select){width:100%;min-width:0}
+.campaign-component-fields .component-stock{margin:0}
+.campaign-component-fields .component-search{font-size:.83rem;color:var(--ink-soft)}
+.campaign-component-fields .component-search label{margin-block-start:5px}
+@media(max-width:600px){
+ .quantity-table :is(th,td){padding:7px 4px}
+ .quantity-table thead th{font-size:.72rem}
+ .quantity-table thead th:first-child{width:38%}
+ .quantity-table tbody th>strong,.quantity-value{font-size:.86rem}
+ .quantity-table tbody th>small{font-size:.71rem}
+ .quantity-status{font-size:.68rem;padding-inline:4px}
+}

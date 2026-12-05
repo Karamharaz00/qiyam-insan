@@ -1,26 +1,21 @@
 import {cashSummary} from './ledger.js';
 import {bindIntake} from './stock-intake.js';
-import {qtyBadge} from './team-work.js';
+import {quantityTable} from './team-work.js';
 export function workspaceFeatures({dailyWork,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget,targets}){
 function stockCards(){
-  return named(stockList(),row=>{
-    const d=row.data;
-    const amount=stockQuantity(d),unit=clean(stockUnit(d));
-    const target=d.target!==''&&d.target!=null&&Number(d.target)>0;
-    const missing=target?Math.max(0,Math.round((Number(d.target)-amount)*1000)/1000):0;
-    const tone=!amount?'out':target&&missing?'low':'ok';
-    const pct=target?Math.min(100,Math.round(100*amount/Number(d.target))):0;
-    const qty='<b>'+num(amount)+'</b><small>'+unit+'</small>';
-    const pen='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
-    return '<article class="product-strip stock-row '+tone+'" data-stock="'+clean(row.id)+'">'+
-      '<div class="sr-main"><h3>'+clean(d.name)+'</h3><small>'+clean(stockCaption(d))+(hasPrice(d)?' · '+moneyValue(d.unitPrice)+' لل'+unit:'')+'</small></div>'+
-      (editStock()?'<button type="button" class="sr-qty" data-action="stock-count-edit" data-key="'+clean(row.id)+'" aria-label="عدّل الكمية الموجودة من '+clean(d.name)+'">'+qty+'</button>':'<span class="sr-qty">'+qty+'</span>')+
-      '<div class="sr-tools">'+(stockSort==='manual'?moveHandle():'')+(editStock()?'<button type="button" class="pen" data-action="warehouse-edit" data-key="'+clean(row.id)+'" aria-label="تعديل '+clean(d.name)+'" title="تعديل">'+pen+'</button>':'')+'</div>'+
-      (target?'<div class="sr-goal"><div class="sr-bar" role="progressbar" aria-label="المتوفر من المستهدف" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><span style="width:'+pct+'%"></span></div><small>'+(missing?'ناقص <b>'+num(missing)+' '+unit+'</b> عشان نوصل '+num(d.target):'وصلنا المستهدف '+num(d.target))+'</small></div>':(!amount?'<div class="sr-goal"><small class="sr-out">خلص من المخزن</small></div>':''))+
-      (editStock()?'<details class="product-details"><summary>المزيد</summary><div>'+clean(stockState(d))+' · '+(hasPrice(d)?'تكلفة الموجود '+moneyValue(d.unitPrice*amount):'السعر مش متسجّل')+deleteButton(row.id)+'</div></details>':'')+
-      '</article>';
-  });
-
+  const rows=stockList();
+  if(!rows.length)return empty('مفيش أصناف مطابقة.');
+  return quantityTable(['الصنف','الكمية','الحالة','سعر الوحدة'],rows.map(row=>{
+    const d=row.data,id=clean(row.id),amount=stockQuantity(d),unit=clean(stockUnit(d)),state=stockState(d);
+    const target=Number(d.target)||0,missing=Math.max(0,Math.round((target-amount)*1000)/1000);
+    const details=clean(stockCaption(d))+(target?'<br>المستهدف '+num(target)+' '+unit+(missing?' · ناقص '+num(missing):''):'')+
+      (hasPrice(d)?'<br>قيمة الموجود '+moneyValue(Number(d.unitPrice)*amount):'');
+    return '<tr data-stock="'+id+'"><th scope="row"><strong>'+clean(d.name)+'</strong><small>'+unit+'</small>'+
+      '<details class="quantity-more"><summary>التفاصيل</summary><div>'+details+(editStock()?'<div class="quantity-actions">'+button('تعديل','warehouse-edit','secondary small',row.id)+deleteButton(row.id)+'</div>':'')+'</div></details></th>'+
+      '<td class="quantity-value">'+(editStock()?'<button type="button" class="quantity-edit" data-action="stock-count-edit" data-key="'+id+'" aria-label="تعديل كمية '+clean(d.name)+'">'+num(amount)+'</button>':num(amount))+'</td>'+
+      '<td><span class="quantity-status '+(amount?'good':d.everAvailable?'warn':'muted')+'">'+state+'</span></td>'+
+      '<td class="quantity-value">'+(hasPrice(d)?moneyValue(d.unitPrice):'—')+'</td></tr>';
+  }).join(''),'','stock-table');
 }
 function syncWarehouse(form){
   const packed=form.elements.packUnit.value==='كرتونة';
@@ -91,7 +86,7 @@ function stockList(){
   return list;
 }
 function warehouseProducts(){
-  return (editStock()?panel('إضافة وارد سريع','<form id="quick-intake"><label>اكتب الكمية والصنف<input name="sentence" required maxlength="120" placeholder="جالنا ٣٠٠ رز" autocomplete="off"></label><button type="submit" class="btn">أضف للمخزن</button><output aria-live="polite"></output></form>'):'' )+panel('أصناف المخزن','<div class="tools stock-tools">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
+  return (editStock()?panel('إضافة وارد سريع','<form id="quick-intake"><label>اكتب الكمية والصنف<input name="sentence" required maxlength="120" placeholder="جالنا ٣٠٠ رز" autocomplete="off"></label><button type="submit" class="btn">أضف للمخزن</button><output aria-live="polite"></output></form>'):'' )+panel('أصناف المخزن','<div class="tools stock-tools quantity-filters" role="group" aria-label="فلترة المخزن">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
     select('stockFilter','الحالة',[['','كل الحالات'],...['متوفر','نفد','غير متوفر'].map(s=>[s,s])],stockFilter)+
     select('stockSort','ترتيب حسب',[['need','الناقص الأول'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['name','الاسم']],stockSort)+'</div><div id="stock-list">'+stockCards()+'</div>',editStock()?button('+ إضافة صنف','warehouse-edit'):'');
 }
@@ -202,13 +197,18 @@ document.addEventListener('input',({target})=>{
   }
   if(target.name==='stockQuery'){stockQuery=target.value;document.querySelector('#stock-list').innerHTML=stockCards()}
 
-  if(target.name==='itemSearch'){
-    const cards=[...document.querySelectorAll('#event-products [data-product-name]')];
-    cards.forEach(card=>card.hidden=!norm(card.dataset.productName).includes(norm(target.value)));
-    const empty=document.querySelector('#event-no-results');if(empty)empty.hidden=cards.some(card=>!card.hidden);
-  }
+  if(target.name==='itemSearch')filterEventStock();
 });
+function filterEventStock(){
+ const query=norm(document.querySelector('[name=itemSearch]')?.value);
+ const status=document.querySelector('[name=eventStockFilter]')?.value;
+ const rows=[...document.querySelectorAll('#event-products [data-product-name]')];
+ for(const row of rows)row.hidden=!norm(row.dataset.productName).includes(query)||Boolean(status&&row.dataset.missing!==status);
+ const message=document.querySelector('#event-no-results');
+ if(message)message.hidden=rows.some(row=>!row.hidden);
+}
 document.addEventListener('change',({target})=>{
+  if(target.name==='eventStockFilter')filterEventStock();
   if(target.name==='stockSort'||target.name==='stockFilter'){
     if(target.name==='stockSort')stockSort=target.value;else stockFilter=target.value;
     document.querySelector('#stock-list').innerHTML=stockCards();
