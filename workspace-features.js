@@ -185,22 +185,126 @@ function upcomingMeeting(meeting){
     (meeting?button('عرض التفاصيل','nav','meeting-action small','updates'):editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action small'):button('تحديثات الفريق','nav','meeting-action small','updates'))+
     '</div>'+dashboardArt('meeting')+'</section>';
 }
+const sectionArt={
+ warehouse:'warehouse',families:'families',campaigns:'campaigns',donors:'donors',
+ volunteers:'volunteers',chat:'chat',updates:'updates',access:'access',activity:'activity'
+};
+function sectionCarousel(pages){
+ const cards=pages.filter(page=>sectionArt[page]).map(page=>{
+  const label=page==='warehouse'&&!canProducts()?'حركة الفلوس':sideLabels[page];
+  return '<button type="button" class="section-story-card" data-action="nav" data-key="'+page+'">'+
+   '<img width="256" height="256" loading="lazy" decoding="async" src="./section-'+sectionArt[page]+'.webp" alt="">'+
+   '<span class="section-story-label">'+clean(label)+'<i class="section-arrow" aria-hidden="true"></i></span></button>';
+ }).join('');
+ if(!cards)return '';
+ return '<section class="section-carousel" aria-labelledby="dashboard-sections-title">'+
+   '<header class="section-carousel-header"><h2 id="dashboard-sections-title">أقسام الفريق</h2><div class="section-carousel-controls">'+
+   '<button type="button" class="section-carousel-button section-prev" aria-label="القسم السابق" title="السابق" aria-controls="dashboard-section-rail">›</button>'+
+   '<button type="button" class="section-carousel-button section-next" aria-label="القسم التالي" title="التالي" aria-controls="dashboard-section-rail">‹</button>'+
+   '<button type="button" class="section-carousel-button section-autoplay" aria-controls="dashboard-section-rail"></button></div></header>'+
+   '<div id="dashboard-section-rail" class="section-story-rail" tabindex="0" aria-label="كروت أقسام الفريق">'+cards+'</div></section>';
+}
+let carouselCleanup=()=>{};
+let carouselPosition;
+const carouselPaused=new Map();
+function mountSectionCarousel(main){
+ carouselCleanup();
+ const carousel=main.querySelector('.section-carousel');
+ if(!carousel){carouselPosition=null;return}
+ const rail=carousel.querySelector('.section-story-rail');
+ const prev=carousel.querySelector('.section-prev'),next=carousel.querySelector('.section-next');
+ const autoplay=carousel.querySelector('.section-autoplay');
+ const cards=[...rail.querySelectorAll('.section-story-card')];
+ const account=getViewer().email;
+ const motion=matchMedia('(prefers-reduced-motion: reduce)');
+ const lifecycle=new AbortController(),{signal}=lifecycle;
+ let visible=false,hover=false,timer,frame,direction=1;
+ function edges(){
+  const view=rail.getBoundingClientRect();
+  return {start:cards[0].getBoundingClientRect().right<=view.right+2,end:cards.at(-1).getBoundingClientRect().left>=view.left-2};
+ }
+ function update(){
+  const {start,end}=edges(),edge=rail.getBoundingClientRect().right;
+  prev.setAttribute('aria-disabled',String(start));
+  next.setAttribute('aria-disabled',String(end));
+  carousel.dataset.scrollable=String(!(start&&end));
+  const nearest=cards.reduce((best,card)=>Math.abs(card.getBoundingClientRect().right-edge)<Math.abs(best.getBoundingClientRect().right-edge)?card:best);
+  carouselPosition={account,key:nearest.dataset.key,end:end&&!start};
+ }
+ function go(card,behavior){
+  rail.scrollBy({left:card.getBoundingClientRect().right-rail.getBoundingClientRect().right,behavior});
+ }
+ function step(order){
+  const {start,end}=edges();
+  if(order>0?end:start)return;
+  const right=rail.getBoundingClientRect().right;
+  const card=order>0?cards.find(node=>node.getBoundingClientRect().right<right-3):cards.findLast(node=>node.getBoundingClientRect().right>right+3);
+  if(card)go(card,motion.matches?'instant':'smooth');
+ }
+ function refreshPlayback(){
+  clearTimeout(timer);
+  const paused=carouselPaused.get(account);
+  autoplay.hidden=motion.matches;
+  autoplay.textContent=paused?'▶':'Ⅱ';
+  autoplay.setAttribute('aria-label',paused?'تشغيل الحركة التلقائية':'إيقاف الحركة التلقائية');
+  autoplay.title=autoplay.getAttribute('aria-label');
+  if(!visible||paused||motion.matches||document.hidden||hover||(carousel.contains(document.activeElement)&&document.activeElement!==autoplay)||carousel.dataset.scrollable==='false')return;
+  timer=setTimeout(()=>{
+   const {start,end}=edges();
+   if(end)direction=-1;else if(start)direction=1;
+   step(direction);
+   refreshPlayback();
+  },4500);
+ }
+ const pause=()=>{carouselPaused.set(account,true);refreshPlayback()};
+ autoplay.addEventListener('click',()=>{
+  const resume=carouselPaused.get(account);
+  carouselPaused.set(account,!resume);
+  if(resume){direction=edges().end?-1:1;step(direction)}
+  refreshPlayback();
+ },{signal});
+ for(const [button,order] of [[prev,-1],[next,1]]){
+  button.addEventListener('click',()=>{pause();step(order)},{signal});
+ }
+ rail.addEventListener('keydown',event=>{
+  if(event.target!==rail||!['ArrowRight','ArrowLeft'].includes(event.key))return;
+  event.preventDefault();pause();step(event.key==='ArrowLeft'?1:-1);
+ },{signal});
+ rail.addEventListener('pointerdown',pause,{signal,passive:true});
+ rail.addEventListener('wheel',event=>{if(event.deltaX||event.shiftKey)pause()},{signal,passive:true});
+ rail.addEventListener('scroll',()=>{
+  if(frame)return;
+  frame=requestAnimationFrame(()=>{frame=0;update()});
+ },{signal,passive:true});
+ carousel.addEventListener('pointerenter',event=>{if(event.pointerType==='mouse'){hover=true;refreshPlayback()}},{signal});
+ carousel.addEventListener('pointerleave',()=>{hover=false;refreshPlayback()},{signal});
+ carousel.addEventListener('focusin',refreshPlayback,{signal});
+ carousel.addEventListener('focusout',()=>queueMicrotask(()=>{if(!signal.aborted)refreshPlayback()}),{signal});
+ motion.addEventListener('change',refreshPlayback,{signal});
+ document.addEventListener('visibilitychange',refreshPlayback,{signal});
+ if(carouselPosition?.account===account){
+  const card=carouselPosition.end?cards.at(-1):cards.find(node=>node.dataset.key===carouselPosition.key);
+  if(card)go(card,'instant');
+ }
+ update();refreshPlayback();
+ const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;refreshPlayback()},{threshold:.55});
+ observer.observe(carousel);
+ const resize=new ResizeObserver(()=>{update();refreshPlayback()});
+ resize.observe(rail);
+ carouselCleanup=()=>{clearTimeout(timer);cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();lifecycle.abort()};
+}
 function dashboard(){
   const pages=visiblePages();
   const now=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T');
   const updates=records('update').filter(r=>!r.data.task);
   const meeting=updates.filter(r=>r.data.meetingDate>=now).sort((a,b)=>a.data.meetingDate.localeCompare(b.data.meetingDate))[0]?.data;
-  const tiles=pages.filter(k=>k!=='home').map(k=>{
-    const label=k==='warehouse'&&!canProducts()?'حركة الفلوس':sideLabels[k];
-    return '<button type="button" class="module-card" data-action="nav" data-key="'+k+'"><span class="module-icon" aria-hidden="true"></span><strong>'+clean(label)+'</strong><i class="section-arrow" aria-hidden="true"></i></button>';
-  }).join('');
   const own=records('volunteer').find(r=>r.data.email===getViewer().email);
   const summary=own&&targets().find(row=>row.volunteer===own.id);
   const today=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Cairo'}).format(new Date());
   const greeting=own?.data.name?.trim().split(/\s+/)[0];
   return '<header class="overview-head dashboard-welcome"><div><p>'+today+'</p><h1>'+(greeting?'أهلًا، '+clean(greeting):'لوحة الفريق')+'</h1></div></header>'+
     '<div class="dashboard-overview'+(canMoney()?' has-finances':'')+(summary?' has-target':'')+'">'+teamFinances()+personalTarget(summary)+upcomingMeeting(meeting)+'</div>'+
-    '<h2 class="section-title">أقسام الفريق</h2><div class="section-tiles">'+tiles+'</div>'+
+    sectionCarousel(pages)+
     panel('آخر تحديثات الفريق',named(updates.slice(-4).reverse(),r=>line(r.data.name,[r.data.meetingDate?.replace('T',' '),r.data.notes].filter(Boolean).join(' · '))),button('كل التحديثات','nav','secondary small','updates'));
 }
 document.addEventListener('input',({target})=>{
@@ -292,6 +396,7 @@ function navigation(){
  const items=[...nav.querySelectorAll('[data-key]')];
  const current=nav.querySelector('[aria-current]')?.dataset.key;
  main.dataset.section=current;
+ mountSectionCarousel(main);
  const activeTab=main.querySelector('.warehouse-tabs .btn:not(.secondary)')?.dataset.key;
  const detail=main.querySelector('[data-action="family-back"],[data-action="campaign-back"]')?.dataset.action;
  const screen=[current,activeTab,detail].join(':');
