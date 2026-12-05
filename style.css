@@ -858,3 +858,12 @@ dialog.region-quick:not([open]){display:none}
 .money-entry{padding:10px 14px!important;display:grid;gap:2px}
 .money-entry .row{padding:0!important;min-height:0}
 .money-entry .money-note{margin:0;font-size:14px}
+
+[data-sort-person] .person-grip{display:inline-flex!important;align-items:center;justify-content:center;cursor:grab;touch-action:none;min-width:40px;min-height:40px}
+.scan-preview{margin:0;flex-basis:100%;max-width:100%}.scan-preview img{max-width:100%;max-height:260px;object-fit:contain;border-radius:12px}
+.scan-bar button{min-height:42px}.scan-bar output{flex-basis:100%;color:var(--ink)}
+[data-theme=dark] .scan-bar,[data-theme=dark] .scan-bar.done,[data-theme=dark] .scan-bar.busy{background:var(--sunken);color:var(--ink);border-color:var(--line-strong)}
+
+.scan-text{width:100%}.scan-text pre{white-space:pre-wrap;max-height:180px;overflow:auto;font:inherit}.scan-choices{display:flex;flex-wrap:wrap;gap:8px}.scan-bar [hidden]{display:none!important}
+
+.family-attachments{padding-block-end:12px}.pending-family-document{display:grid;gap:7px;grid-template-columns:minmax(0,1fr) minmax(8rem,1fr);align-items:center;border-top:1px solid var(--line);margin-top:8px;padding-top:8px}.pending-family-document strong{overflow-wrap:anywhere}.pending-family-document input,.pending-family-document select{width:100%;min-width:0}.family-attachments [hidden]{display:none!important}

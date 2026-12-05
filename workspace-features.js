@@ -1,3 +1,4 @@
+import {moneyStats} from './ledger.js';
 import {bindIntake} from './stock-intake.js';
 import {qtyBadge} from './team-work.js';
 export function workspaceFeatures({dailyWork,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget}){
@@ -94,17 +95,26 @@ function warehouseProducts(){
     select('stockFilter','الحالة',[['','كل الحالات'],...['متوفر','نفد','غير متوفر'].map(s=>[s,s])],stockFilter)+
     select('stockSort','ترتيب حسب',[['need','الناقص الأول'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['name','الاسم']],stockSort)+'</div><div id="stock-list">'+stockCards()+'</div>',editStock()?button('+ إضافة صنف','warehouse-edit'):'');
 }
-function moveHandle(){return ''}
+function moveHandle(person=false){
+ if(!person||!manualPeople())return '';
+ return '<button type="button" class="grip person-grip" aria-label="تحريك المتطوع، اسحب أو استخدم سهم أعلى وأسفل" title="اسحب للترتيب">↕</button>';
+}
+function manualPeople(){return localStorage.getItem(peopleKey()+':mode')==='manual'}
+function personSortControl(){return select('personSort','ترتيب المتطوعين',[['auto','تلقائي'],['manual','ترتيبي بالسحب']],manualPeople()?'manual':'auto')}
+function changePersonSort(mode){localStorage.setItem(peopleKey()+':mode',mode==='manual'?'manual':'auto')}
+
 function peopleKey(){return 'qiyam-volunteers-order:'+getViewer().email}
 function orderedPeople(rows,id){
  let saved=[];try{saved=JSON.parse(localStorage.getItem(peopleKey())||'[]')}catch{}
- const nm=r=>String(r?.data?.name??r?.name??'');return [...rows].sort((a,b)=>nm(a).localeCompare(nm(b),'ar'));
+ const rank=new Map((manualPeople()?saved:[]).map((key,i)=>[key,i]));
+ const nm=r=>String(r?.data?.name??r?.name??'');
+ return [...rows].sort((a,b)=>(rank.get(id(a))??Infinity)-(rank.get(id(b))??Infinity)||nm(a).localeCompare(nm(b),'ar'));
 }
 function moveProduct(source,dest){
   if(!source||!dest||source===dest||source.parentNode!==dest.parentNode)return;
   const siblings=[...source.parentNode.children];
   if(source.dataset.sortPerson){
-    const ids=[...new Set(orderedPeople([...records('volunteer').map(r=>r.id),...Array.from(document.querySelectorAll('[data-sort-person]'),node=>node.dataset.sortPerson)],id=>id))];
+    const ids=[...new Set([...siblings.map(node=>node.dataset.sortPerson).filter(Boolean),...orderedPeople(records('volunteer'),r=>r.id).map(r=>r.id),...Array.from(document.querySelectorAll('[data-sort-person]'),node=>node.dataset.sortPerson)])];
     const from=ids.indexOf(source.dataset.sortPerson),to=ids.indexOf(dest.dataset.sortPerson);
     if(from<0||to<0)return;
     ids.splice(from,1);ids.splice(to,0,source.dataset.sortPerson);localStorage.setItem(peopleKey(),JSON.stringify(ids));
@@ -179,10 +189,10 @@ function dashboard(){
     (meeting?'<p>'+clean([meeting.meetingDate.slice(11,16),meeting.place,meeting.notes].filter(Boolean).join(' · '))+'</p>':'')+
     (meeting?button('عرض التحديثات','nav','meeting-action','updates'):editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action'):button('تحديثات الفريق','nav','meeting-action','updates'))+
     '</div><div class="date-leaf"><span>'+clean(month)+'</span><b>'+num(stamp.getUTCDate())+'</b><small>'+clean(meeting?'موعد الفريق':'اليوم')+'</small></div></section>'+
-    dailyWork.day()+
+
 
     '<h2 class="section-title">أقسام الفريق</h2><div class="section-tiles">'+tiles+'</div>'+
-    (canMoney()?(()=>{const rows=moneyRows(),sum=f=>Math.round(rows.filter(f).reduce((x,r)=>x+Number(r.data.quantity||0),0)*100)/100;const tp=sum(r=>r.qiyamTarget),don=sum(r=>!r.qiyamTarget&&r.data.type==='cash'),out=sum(r=>r.data.type==='expense');return panel('فلوس الفريق','<div class="stats money-split">'+stat('معانا دلوقتي',moneyValue(cash(rows)))+stat('التارجت والغرامات',moneyValue(tp))+stat('التبرعات',moneyValue(don))+stat('المصروف',moneyValue(out))+'</div>')})():'')+
+    (canMoney()?panel('فلوس الفريق',moneyStats(moneyRows(),stat,moneyValue)):'')+
 
     panel('آخر تحديثات الفريق',named(updates.slice(-4).reverse(),r=>line(r.data.name,[r.data.meetingDate?.replace('T',' '),r.data.notes].filter(Boolean).join(' · '))),button('كل التحديثات','nav','secondary small','updates'));
 }
@@ -295,5 +305,5 @@ function navigation(){
    }
  }
 }
-return {orderedPeople,navigation,dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
+return {manualPeople,personSortControl,changePersonSort,orderedPeople,navigation,dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
 }

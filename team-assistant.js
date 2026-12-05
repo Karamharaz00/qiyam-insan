@@ -13,20 +13,43 @@ function normalize(text){return String(text||'').toLowerCase().replace(/[\u064B-
 function features(text){const out=new Set();for(const word of normalize(text).split(' ')){if(word.length<2)continue;out.add(word);for(let i=0;i<word.length-2;i++)out.add(word.slice(i,i+3))}return out}
 const examples=Object.entries(intents).flatMap(([kind,lines])=>lines.map(line=>[kind,features(line)]));
 export function classify(question){
+ const q=normalize(question);
+ if(/(?:اكتب(?:لي)?|صيغ|صياغه|جهز|حضر|اعمل|ابعت).*?(?:رساله|تذكير|اعلان|دعوه|بوست)/.test(q)){
+   if(/اجتماع|تجمع/.test(q))return 'meetingDraft';
+   if(/تارج|مساهم/.test(q))return 'targetDraft';
+   if(/تبرع|غرام/.test(q))return 'donationDraft';
+   return '';
+ }
+ if(/(?:مين|من|ترتيب|رتب|اعلي|اكتر)/.test(q)&&/تارج|دفع/.test(q)&&/اكتر|اعلي|ترتيب|رتب|الاوايل|الاوائل/.test(q))return 'ranking';
+ if(/استمار|الورقه/.test(q)&&/صور|تصوير|كاميرا|سكان|مسح/.test(q))return 'scan';
+ if(/تارج|تبرع|غرام/.test(q)&&/الفرق|بيتحسب|بتتحسب|بتدخل|يتحسب/.test(q))return 'moneyGuide';
+ if(/مصروف|مصاريف|غرام|تبرع/.test(q)&&/اسجل|بسجل|تسجيل|اضيف|فين|ازاي/.test(q))return 'cashHelp';
  const input=features(question);let best=0,kind='';
  for(const [category,example] of examples){let hits=0;for(const part of example)if(input.has(part))hits++;
  const score=hits/Math.sqrt(input.size*example.size||1);if(score>best){best=score;kind=category}}
  return best>=0.43?kind:'';
 }
-export function installAssistant({canPay,savePayment,date,refresh,box,records,pages,viewer,targets,canMoney,canProducts,editFamily,attendance,eventStock,stockCaption,moneyRows,balance,money,num,cloud}){
- const sections={meeting:'updates',changes:'updates',goal:'volunteers',attendance:'volunteers',shortage:'campaigns',inventory:'warehouse',balance:'warehouse',family:'families'};
+export function installAssistant({canPay,savePayment,date,refresh,box,records,pages,viewer,targets,canMoney,canProducts,editFamily,attendance,eventStock,stockCaption,moneyRows,balance,money,num}){
+ const sections={targetDraft:'volunteers',donationDraft:'updates',moneyGuide:'warehouse',meetingDraft:'updates',ranking:'volunteers',scan:'families',cashHelp:'warehouse',meeting:'updates',changes:'updates',goal:'volunteers',attendance:'volunteers',shortage:'campaigns',inventory:'warehouse',balance:'warehouse',family:'families'};
  const questions={meeting:'الاجتماع الجاي امتى؟',goal:'فاضلي كام على التارجت؟',shortage:'إيه الناقص للفعالية؟',inventory:'إيه المتوفر في المخزن؟',changes:'آخر تحديثات الفريق',attendance:'إزاي أسجّل حضور؟',family:'إزاي أضيف أسرة؟',balance:'رصيد الفلوس كام؟'};
  const allowed=kind=>pages().includes(sections[kind])&&(kind!=='balance'||canMoney())&&(kind!=='inventory'||canProducts());
  function answer(kind,q){
   const page=sections[kind];if(!allowed(kind))return ['القسم ده مش متاح لحسابك.'];
-  if(kind==='meeting'){
+  if(kind==='targetDraft')return ['يا فريق، تذكير بدفعة التارجت. كل واحد يقدر يشوف المستهدف والمدفوع والمتبقي من قسم المتطوعين. شكرًا لمشاركتكم.',page];
+  if(kind==='donationDraft')return ['يا فريق، اللي حابب يساهم بتبرع يقدر يتواصل مع مسؤول الفلوس لتسجيل المبلغ. شكرًا لكل مساهمة.',page];
+  if(kind==='moneyGuide')return ['دفعة التارجت تقلّل المتبقي على المتطوع. الغرامة المدفوعة تدخل ضمن التبرعات، وتسجيل الغياب وحده لا يغيّر الخزنة. الرصيد هو التارجت المحصّل + التبرعات شاملة الغرامات − المصروفات.',page];
+  if(kind==='ranking'){
+   if(viewer().role!=='admin'&&!canMoney())return ['ترتيب المدفوعات ظاهر لمسؤول الفلوس والأدمن. تقدر تسألني عن تارجتك.','volunteers'];
+   const sorted=targets().slice().sort((a,b)=>b.paid-a.paid);
+   if(!sorted.length||!sorted[0].paid)return ['مفيش دفعات تارجت ظاهرة لسه.',page];
+   return [sorted.filter(x=>x.paid===sorted[0].paid).map(x=>x.name).join('، ')+' · أعلى مبلغ مدفوع للتارجت '+money(sorted[0].paid),page];
+  }
+  if(kind==='cashHelp')return [canMoney()?'افتح المخزن ← الفلوس. للتبرع اضغط «+ تبرع»، وللغرامة اضغط «+ غرامة مدفوعة»، وللمصروف اضغط «+ تسجيل مصروف». دفعات التارجت من المتطوعين ← «+ تسجيل دفعة تارجت».':'تسجيل الفلوس محتاج صلاحية مالية.',page];
+  if(kind==='scan')return [editFamily()?'افتح الأسر ← إضافة أسرة ← صوّر الاستمارة أو من الصور. راجع الصورة وبعدين اختار القراءة أو الإدخال اليدوي.':'تصوير الاستمارة محتاج صلاحية تعديل الأسر.',page];
+  if(kind==='meeting'||kind==='meetingDraft'){
     const now=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T');
     const next=records('update').map(r=>r.data).filter(d=>d.meetingDate>=now).sort((a,b)=>a.meetingDate.localeCompare(b.meetingDate))[0];
+    if(kind==='meetingDraft')return [next?'يا فريق، بنفكّركم باجتماع «'+next.name+'» يوم '+next.meetingDate.slice(0,10)+' الساعة '+next.meetingDate.slice(11,16)+' بتوقيت القاهرة'+(next.place?' في '+next.place:'')+'. مستنيينكم!':'يا فريق، هنعلن موعد الاجتماع الجاي هنا أول ما يتحدد. تابعوا تحديثات الفريق.',page];
     return [next?[next.name,next.meetingDate.replace('T',' الساعة ')+' بتوقيت القاهرة',next.place].filter(Boolean).join('\n'):'مفيش اجتماع جاي ظاهر لحسابك حاليًا.',page];
   }
   if(kind==='goal'){
@@ -34,7 +57,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
     const row=person&&targets().find(t=>t.volunteer===person.id);
     if(!row)return ['مش قادر أحدد تارجتك الشخصي من حساب الدخول. افتح قائمة التارجت واختار اسمك.',page];
     const fine=row.fines*row.fine;
-    return [[person.data.name,'المستهدف '+money(row.target),'المدفوع '+money(row.paid),fine?'غرامات الغياب '+money(fine):'', 'المتبقي '+money(Math.max(0,row.target+fine-row.paid))].filter(Boolean).join('\n'),page];
+    return [[person.data.name,'المستهدف '+money(row.target),'المدفوع '+money(row.paid),fine?'غرامات مقررة منفصلة '+money(fine):'', 'المتبقي '+money(Math.max(0,row.target-row.paid))].filter(Boolean).join('\n'),page];
   }
   if(kind==='changes'){const latest=records('update').filter(r=>!r.data.task).slice(-3).reverse();return [latest.map(r=>[r.data.name,r.data.notes].filter(Boolean).join(' — ')).join('\n')||'مفيش تحديثات ظاهرة ليك حاليًا.',page]}
   if(kind==='balance')return ['رصيد الفريق حسب الحركات المسجلة '+money(balance(moneyRows())),page];
@@ -57,8 +80,8 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
   const me=records('volunteer').find(r=>r.data.email&&r.data.email===v.email);
   if(me)lines.push('اسمه: '+me.data.name);
   const t=me&&targets().find(x=>x.volunteer===me.id);
-  if(t){const need=t.target+t.fines*t.fine;lines.push('تارجته: المستهدف '+money(t.target)+'، دفع '+money(t.paid)+'، غرامات غياب '+money(t.fines*t.fine)+' ('+num(t.fines)+' مرة)، غياب بعذر '+num(t.waived||0)+'، '+(t.paid>=need?'خلّص وزاد '+money(t.paid-need):'فاضل '+money(need-t.paid))+'. غرامة الغياب الواحد '+money(t.fine)+'.')}
-  if(v.role==='admin'&&targets().length){const all=targets(),paid=all.reduce((a,x)=>a+x.paid,0),need=all.reduce((a,x)=>a+x.target+x.fines*x.fine,0);lines.push('تارجت الفريق كله: اتدفع '+money(paid)+' من '+money(need)+'، وخلّص '+num(all.filter(x=>x.paid>=x.target+x.fines*x.fine).length)+' من '+num(all.length)+'.')}
+  if(t){const need=t.target;lines.push('تارجته: المستهدف '+money(t.target)+'، دفع '+money(t.paid)+'، غرامات غياب '+money(t.fines*t.fine)+' ('+num(t.fines)+' مرة)، غياب بعذر '+num(t.waived||0)+'، '+(t.paid>=need?'خلّص وزاد '+money(t.paid-need):'فاضل '+money(need-t.paid))+'. غرامة الغياب الواحد '+money(t.fine)+'.')}
+  if(v.role==='admin'&&targets().length){const all=targets(),paid=all.reduce((a,x)=>a+x.paid,0),need=all.reduce((a,x)=>a+x.target,0);lines.push('تارجت الفريق كله: اتدفع '+money(paid)+' من '+money(need)+'، وخلّص '+num(all.filter(x=>x.paid>=x.target).length)+' من '+num(all.length)+'.')}
   const now=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T');
   const ups=records('update');
   const meet=ups.map(r=>r.data).filter(d=>d.meetingDate>=now).sort((a,b)=>a.meetingDate.localeCompare(b.meetingDate))[0];
@@ -67,7 +90,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
   if(news.length)lines.push('آخر التحديثات: '+news.join(' | '));
   const tasks=ups.filter(r=>r.data.task&&r.data.state!=='done'&&(v.role==='admin'||me&&r.data.recipient===me.id)).slice(0,8).map(r=>r.data.name+' (التسليم '+r.data.due+(v.role==='admin'&&r.data.recipientLabel?'، '+r.data.recipientLabel:'')+')');
   lines.push('المهام المفتوحة: '+(tasks.join('، ')||'مفيش'));
-  if(pages().includes('campaigns')){const evs=records('campaign').slice(-6).map(c=>{let gaps=[];try{gaps=eventStock(c).filter(i=>i.missing>0)}catch{}return c.data.name+': '+(gaps.length?'ناقص '+gaps.slice(0,6).map(i=>i.name+' '+num(i.missing)+' '+i.unit).join('، '):'مكتملة')});if(evs.length)lines.push('الفعاليات: '+evs.join(' | '))}
+  if(pages().includes('campaigns')){const evs=records('campaign').slice(-6).map(c=>{let gaps=[];try{gaps=eventStock(c).filter(i=>i.missing>0)}catch{}return c.data.name+': '+(gaps.length?'ناقص '+gaps.slice(0,6).map(i=>i.name+' '+num(i.missing)+' '+i.unit).join('، '):'المخزن يكفي حاليًا')});if(evs.length)lines.push('الفعاليات: '+evs.join(' | '))}
   if(canProducts()){const st=records('warehouse');if(st.length){const out=st.filter(r=>Number(r.data.quantity)===0).map(r=>r.data.name);lines.push('المخزن: '+num(st.length)+' صنف'+(out.length?'، خلصان: '+out.slice(0,10).join('، '):'')+'. أمثلة: '+st.slice(0,12).map(r=>{const d=r.data.displayStock||r.data;return d.name+' '+stockCaption(d)}).join('، '))}}
   if(canMoney())lines.push('رصيد الفلوس المسجّل: '+money(balance(moneyRows())));
   if(pages().includes('families'))lines.push('عدد ملفات الأسر الظاهرة له: '+num(records('family').filter(r=>!r.data.archived).length)+' (من غير أسماء أو بيانات شخصية).');
@@ -79,7 +102,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
  function open(current){
   const signedIn=viewer()?.email;
   if(threadOwner!==signedIn){thread=[];threadOwner=signedIn}
-  box.innerHTML='<div class="assistant-head"><div class="assistant-id"><span class="assistant-mark" aria-hidden="true">ق</span><div><h2 id="dialog-title">اسأل قيم</h2><small>بيعرف التطبيق وبياناتك اللي شايفها</small></div></div><button type="button" class="btn ghost small" data-action="close">إغلاق</button></div><div class="assistant-thread" role="log" aria-live="polite"></div><div class="assistant-chips"></div><form class="assistant-form"><label class="sr" for="assistant-q">سؤالك</label><textarea id="assistant-q" name="question" rows="1" maxlength="1500" required autocomplete="off" placeholder="اسأل أي حاجة… مثلاً: إيه الناقص لفعالية الشنط؟"></textarea><button class="btn" aria-label="اسأل">اسأل</button></form><p class="assistant-note">الأسئلة العامة بتتبعت لمساعد ذكي مع ملخص من البيانات اللي شايفها، من غير بيانات الأسر.</p>';
+  box.innerHTML='<div class="assistant-head"><div class="assistant-id"><span class="assistant-mark" aria-hidden="true">ق</span><div><h2 id="dialog-title">اسأل قيم</h2><small>بيعرف التطبيق وبياناتك اللي شايفها</small></div></div><button type="button" class="btn ghost small" data-action="close">إغلاق</button></div><div class="assistant-thread" role="log" aria-live="polite"></div><div class="assistant-chips"></div><form class="assistant-form"><label class="sr" for="assistant-q">سؤالك</label><textarea id="assistant-q" name="question" rows="1" maxlength="1500" required autocomplete="off" placeholder="اسأل أي حاجة… مثلاً: إيه الناقص لفعالية الشنط؟"></textarea><button class="btn" aria-label="اسأل">اسأل</button></form><p class="assistant-note">إجابات الفريق من السجلات المتاحة لحسابك. الصياغة الحرة بتستخدم نموذج الجهاز لو متاح.</p>';
   box.setAttribute('aria-labelledby','dialog-title');box.showModal();
   const chips=box.querySelector('.assistant-chips'),log=box.querySelector('.assistant-thread'),form=box.querySelector('form'),field=form.elements.question;
   const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -94,6 +117,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
    serial++;if(viewer()?.email!==signedIn){box.close();return}
    bubble('me',fmt(q));thread.push({role:'user',content:q});
    const digits=q.replace(/[٠-٩]/g,ch=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(ch))).replace(/[۰-۹]/g,ch=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)));
+   if(/^(?:سجل|ضيف|اضف)/.test(normalize(q))&&/غرام|تبرع|مصروف/.test(normalize(q))){const [v,p]=answer('cashHelp',q);show(v,p);return}
    if(/^(?:سجل|سجّل|سجِّل|ضيف|أضف|اضف)\s/.test(digits)&&/تارج[يت]|مساهم|دفع/.test(digits)){
      if(!canPay()){show('تسجيل المساهمات متاح لمسؤول الفلوس.');return}
      const numbers=digits.match(/[-+]?\d+(?:[.,٫]\d+)?/g)||[];
@@ -105,7 +129,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
      const p=people[0],summary=targets().find(row=>row.volunteer===p.id);
      if(!summary){show('ملخص التارجت مش متاح دلوقتي. حدّث البيانات قبل التسجيل.');return}
      const day=date(),id=crypto.randomUUID();
-     const remaining=Math.max(0,summary.target+summary.fines*summary.fine-summary.paid-amount);
+     const remaining=Math.max(0,summary.target-summary.paid-amount);
      const el=show('راجع قبل التسجيل\n'+p.data.name+' · '+money(amount)+'\nالتاريخ '+day+'\nالمتبقي بعد الدفع '+money(remaining));
      const confirm=document.createElement('button');confirm.type='button';confirm.className='btn small a-jump';confirm.textContent='تأكيد التسجيل';el.append(confirm);
      const review=serial;
@@ -119,13 +143,13 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
    if(kind){const [text,page]=answer(kind,q);show(text,page);return}
    const ticket=serial,wait=bubble('bot typing','<span class="dots" aria-label="بيكتب"><i></i><i></i><i></i></span>');
    try{
-    const history=thread.slice(-9,-1);
-    const result=await cloud(q,{context:context(current),history});
-    wait.remove();
-    if(ticket!==serial||!box.open||viewer()?.email!==signedIn)return;
-    if(result&&result.available)show(result.answer);
-    else{thread.pop();bubble('bot',fmt(result&&result.reason==='configuration'?'الردود الذكية لسه محتاجة تفعيل من الأدمن (مفتاح مجاني). الأسئلة السريعة اللي تحت شغالة.':result&&result.reason==='quota'?'المساعد عليه ضغط دلوقتي. جرّب كمان دقيقة، أو اختار سؤال سريع.':'المساعد مش متاح دلوقتي. جرّب تاني بعد شوية، أو اختار سؤال سريع.'))}
-   }catch{wait.remove();thread.pop();if(log.isConnected&&box.open)bubble('bot','مقدرتش أوصل للمساعد. اتأكد من النت وجرّب تاني.')}
+    const engine=window.LanguageModel,options={expectedInputs:[{type:'text',languages:['ar']}],expectedOutputs:[{type:'text',languages:['ar']}]};
+    const ready=engine&&await engine.availability(options)==='available';
+    if(!ready){wait.remove();if(ticket===serial&&box.open&&viewer()?.email===signedIn)show('الرد الحر بالعربي مش متاح على الجهاز ده. أقدر أجاوبك عن أرقام الفريق أو أكتب تذكير بالاجتماع أو التارجت.');return}
+    const session=await engine.create({...options,initialPrompts:[{role:'system',content:'أنت مساعد قيم إنسان. جاوب بالمصري من البيانات الظاهرة فقط. التارجت مستقل والغرامة المدفوعة تبرع. '+context(current)}]});
+    let result;try{result=await session.prompt(thread.slice(-8).map(t=>(t.role==='user'?'المستخدم: ':'المساعد: ')+t.content).join('\n'))}finally{session.destroy()}
+    wait.remove();if(ticket===serial&&box.open&&viewer()?.email===signedIn)show(result);
+   }catch{wait.remove();if(ticket===serial&&log.isConnected&&box.open)show('تعذّر الرد الحر على الجهاز. جرّب سؤال من اختيارات الفريق.')}
   };
   const keys=Object.keys(questions).filter(allowed).sort((a,b)=>Number(sections[b]===current)-Number(sections[a]===current)).slice(0,5);
   if(canPay()){const chip=document.createElement('button');chip.type='button';chip.className='chip';chip.textContent='تسجيل مساهمة';chip.onclick=()=>{field.value='سجّل ';field.focus()};chips.append(chip)}
