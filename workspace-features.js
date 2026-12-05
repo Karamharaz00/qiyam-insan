@@ -1,7 +1,7 @@
-import {moneyStats} from './ledger.js';
+import {cashSummary} from './ledger.js';
 import {bindIntake} from './stock-intake.js';
 import {qtyBadge} from './team-work.js';
-export function workspaceFeatures({dailyWork,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget}){
+export function workspaceFeatures({dailyWork,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget,targets}){
 function stockCards(){
   return named(stockList(),row=>{
     const d=row.data;
@@ -155,20 +155,20 @@ document.addEventListener('keydown',e=>{
   e.target.focus();
 });
 const directories={families:'family',campaigns:'campaign',warehouse:'warehouse',donors:'donor',volunteers:'volunteer',areas:'region',updates:'update'};
-function dashboardSearch(value){
-  const q=norm(value);
-  if(!q)return '';
-  const matches=[];
-  for(const page of visiblePages()){
-    const kind=directories[page];
-    if(!kind||page==='warehouse'&&!canProducts())continue;
-    for(const {id,data} of records(kind)){
-      if(data.task&&page==='updates')continue;
-      if(![data.name,data.father,data.mobile,data.whatsapp,data.place].some(v=>norm(v).includes(q)))continue;
-      matches.push(line(data.name,sideLabels[page],button('عرض','search-open','secondary small',page+'|'+id)));
-    }
-  }
-  return matches.join('')||empty('مفيش نتائج مطابقة.');
+function teamFinances(){
+  if(!canMoney())return '';
+  const money=cashSummary(moneyRows());
+  return '<section class="panel finance-overview"><header><h2>فلوس الفريق</h2><span>الرصيد المتاح</span><strong>'+moneyValue(money.balance)+'</strong></header><div class="finance-parts">'+
+   [['التارجيت المحصّل',money.target],['التبرعات',money.donations],['المصروفات',money.expenses]].map(([label,value])=>'<div><span>'+label+'</span><b>'+moneyValue(value)+'</b></div>').join('')+
+   '</div>'+(money.fines?'<small>التبرعات تشمل '+moneyValue(money.fines)+' غرامات مدفوعة</small>':'')+'</section>';
+}
+function personalTarget(){
+  const email=getViewer().email;
+  const person=records('volunteer').find(row=>row.data.email&&row.data.email===email);
+  const summary=person&&targets().find(row=>row.volunteer===person.id);
+  if(!summary)return '';
+  const percent=summary.target>0?Math.max(0,Math.min(100,Math.round(summary.paid*100/summary.target))):100;
+  return '<section class="dashboard-target panel"><div><h2>تارجتي</h2><strong>دفعت '+moneyValue(summary.paid)+'</strong><small>من '+moneyValue(summary.target)+'</small></div><progress max="100" value="'+percent+'" aria-label="نسبة التارجيت المدفوعة"></progress>'+button('تفاصيل التارجيت','jump-target','secondary small')+'</section>';
 }
 function dashboard(){
   const pages=visiblePages();
@@ -184,7 +184,7 @@ function dashboard(){
   const stamp=new Date((meeting?.meetingDate||now).slice(0,10)+'T12:00:00Z');
   const month=new Intl.DateTimeFormat('ar-EG',{month:'long',timeZone:'UTC'}).format(stamp);
   return '<header class="overview-head"><p>'+today+'</p><h1>لوحة الفريق</h1></header>'+
-    '<label class="finder"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg><input type="search" name="allSearch" aria-label="بحث في أقسام الفريق" placeholder="ابحث عن أسرة، متطوع، أو صنف…"></label><div id="global-results"></div>'+
+    teamFinances()+personalTarget()+
     '<section class="panel next-meeting"><div><h2>الاجتماع الجاي</h2><strong>'+clean(meeting?.name||'لسه مفيش موعد')+'</strong>'+
     (meeting?'<p>'+clean([meeting.meetingDate.slice(11,16),meeting.place,meeting.notes].filter(Boolean).join(' · '))+'</p>':'')+
     (meeting?button('عرض التحديثات','nav','meeting-action','updates'):editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action'):button('تحديثات الفريق','nav','meeting-action','updates'))+
@@ -192,7 +192,6 @@ function dashboard(){
 
 
     '<h2 class="section-title">أقسام الفريق</h2><div class="section-tiles">'+tiles+'</div>'+
-    (canMoney()?panel('فلوس الفريق',moneyStats(moneyRows(),stat,moneyValue)):'')+
 
     panel('آخر تحديثات الفريق',named(updates.slice(-4).reverse(),r=>line(r.data.name,[r.data.meetingDate?.replace('T',' '),r.data.notes].filter(Boolean).join(' · '))),button('كل التحديثات','nav','secondary small','updates'));
 }
@@ -202,7 +201,7 @@ document.addEventListener('input',({target})=>{
     for(const option of select.options)option.hidden=!!option.value&&!norm(option.text).includes(norm(target.value));
   }
   if(target.name==='stockQuery'){stockQuery=target.value;document.querySelector('#stock-list').innerHTML=stockCards()}
-  if(target.name==='allSearch')document.querySelector('#global-results').innerHTML=dashboardSearch(target.value);
+
   if(target.name==='itemSearch'){
     const cards=[...document.querySelectorAll('#event-products [data-product-name]')];
     cards.forEach(card=>card.hidden=!norm(card.dataset.productName).includes(norm(target.value)));
@@ -224,9 +223,10 @@ function organizeFamily(form){
  ['بيانات الأب',['father','deathDate']],
  ['ولي الأمر والتواصل',['name','relation','nationalId','marital','job','mobile','whatsapp']],
  ['السكن والعنوان',['region','house','address','landmark','rent']],
- ['أفراد الأسرة',['familySize','disability','disabilityDetails']],
- ['الدخل والاحتياجات',['income','pension','assets','otherSupport','needs','priority','trousseau','trousseauDetails']],
- ['التسجيل والمتابعة',['registered','years','assignee','visit','notes']]];
+ ['أفراد الأسرة',['familySize']],
+ ['الاحتياجات',['priority','trousseau','needs','income','pension']],
+ ['التسجيل والمتابعة',['registered','years','assignee','visit','notes']],
+ ['الحالة الصحية',['healthPerson','healthNotes']]];
  const tail=document.createDocumentFragment();
  for(const [title,fields] of groups){
    const section=document.createElement('details');section.className='family-step full';section.open=!tail.childElementCount;

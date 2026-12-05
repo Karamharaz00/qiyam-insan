@@ -18,8 +18,8 @@ function attention(){
  if(pages.includes('families')&&a.canFamilies&&a.canFamilies()){
   const miss=noRegion();
   if(miss.length)items.push(['region','📍',countWord(miss.length,'أسرة من غير منطقة','أسرتين من غير منطقة','أسر من غير منطقة','أسرة من غير منطقة'),'حددها في دقيقة عشان الفلترة والتوزيع','regions']);
-  const old=daysAgo(60),fu=a.records('followup');
-  const stale=a.records('family').filter(f=>!f.data.archived&&!fu.some(x=>x.data.family===f.id&&(x.data.date||'')>=old));
+  const old=daysAgo(60),recent=new Set(a.records('followup').filter(x=>(x.data.date||'')>=old).map(x=>x.data.family));
+  const stale=a.records('family').filter(f=>!f.data.archived&&!recent.has(f.id));
   if(stale.length)items.push(['stale','📝',countWord(stale.length,'أسرة','أسرتين','أسر','أسرة')+' من غير متابعة','مفيش تحديث لحالها من شهرين','nav:families']);
  }
  if(a.canProducts&&a.canProducts()){

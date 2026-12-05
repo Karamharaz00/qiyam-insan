@@ -89,16 +89,24 @@ function convertDates(root) {
 const draftKey = form => {
   const title = form.querySelector('#dialog-title')?.textContent?.trim() || '';
   const id = form.querySelector('[data-action=record-delete]')?.dataset.key || 'new';
-  return title ? 'qiyam-draft:' + title + ':' + id : '';
+  return form.dataset.familyDraft ? 'qiyam-draft:family:'+form.dataset.familyDraft+':'+form.dataset.familyId : form.dataset.resumeOwner ? 'qiyam-draft:'+form.dataset.resumeOwner+':'+form.dataset.resumeAction+':'+form.dataset.resumeKey : title ? 'qiyam-draft:' + title + ':' + id : '';
 };
 const fields = form => [...form.querySelectorAll('input[name],select[name],textarea[name]')].filter(el => !['file', 'password', 'hidden', 'submit'].includes(el.type));
-const snapshot = form => ({ rows: form.querySelectorAll('#entries > fieldset').length, values: fields(form).map(el => el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value) });
+const snapshot = form => {
+ if(form.dataset.familyDraft){
+  const snapshotFields=root=>Object.fromEntries(fields(root).filter(el=>root!==form||!el.closest('.child')).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]));
+  return {family:snapshotFields(form),children:[...form.querySelectorAll('.child')].map(child=>({id:child.dataset.child,values:snapshotFields(child)}))};
+ }
+ return { rows: form.querySelectorAll('#entries > fieldset').length, values: fields(form).map(el => el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value) };
+};
 const read = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
 const drop = key => { try { localStorage.removeItem(key); } catch { /* storage full or blocked */ } };
 
 function restore(form, key, initial) {
   const saved = read(key);
-  if (!saved || JSON.stringify({ rows: saved.rows, values: saved.values }) === initial) return;
+  if (!saved) return;
+  if(saved.family){restoreFamily(form,saved);draftNotice(form,key);return}
+  if(!Array.isArray(saved.values)||JSON.stringify({ rows:saved.rows, values:saved.values })===initial)return;
   const entries = form.querySelector('#entries');
   const add = form.querySelector('[data-action=child-add]');
   if (entries && add) {
@@ -110,11 +118,24 @@ function restore(form, key, initial) {
   const list = fields(form);
   if (list.length !== saved.values.length) return;
   list.forEach((el, i) => { if (el.type === 'checkbox' || el.type === 'radio') el.checked = Boolean(saved.values[i]); else el.value = saved.values[i] ?? ''; });
+  draftNotice(form,key);
+}
+function restoreFamily(form,saved){
+ const assign=(root,vals)=>{for(const field of fields(root)){if(root===form&&field.closest('.child')||!(field.name in vals))continue;if(field.type==='checkbox')field.checked=Boolean(vals[field.name]);else field.value=vals[field.name]??''}};
+ const entries=form.querySelector('#entries');entries.replaceChildren();
+ const add=form.querySelector('[data-action=child-add]');
+ for(const child of saved.children||[]){add.click();const row=entries.lastElementChild;if(!row)break;row.dataset.child=child.id;convertDates(row);assign(row,child.values)}
+ assign(form,saved.family);
+ for(const [i,step] of [...form.querySelectorAll('details.family-step')].entries())if(saved.steps?.length)step.open=Boolean(saved.steps[i]);
+ requestAnimationFrame(()=>{if(form.isConnected&&dialog()?.open)dialog().scrollTop=saved.scroll||0});
+ form.dispatchEvent(new Event('restore-family-files'));
+}
+function draftNotice(form,key){
   const note = document.createElement('div');
   note.className = 'draft-note';
   note.setAttribute('role', 'status');
   note.innerHTML = '<span>رجّعتلك اللي كنت كاتبه ومحفظتوش.</span><button type="button" class="btn ghost small">ابدأ من جديد</button>';
-  note.querySelector('button').addEventListener('click', () => { drop(key); form.__dropOnClose = true; dialog()?.close(); });
+  note.querySelector('button').addEventListener('click', () => { drop(key); if(form.dataset.resumeOwner)drop('qiyam-form-resume:'+form.dataset.resumeOwner); if(form.dataset.familyDraft){drop('qiyam-family-resume:'+form.dataset.familyDraft);form.dispatchEvent(new Event('clear-family-files'))} form.__dropOnClose = true; dialog()?.close(); });
   form.querySelector('.form-grid')?.before(note);
 }
 
@@ -126,20 +147,40 @@ function watch(form) {
   if (!key) return;
   const initial = JSON.stringify(snapshot(form));
   restore(form, key, initial);
-  let timer = 0;
-  const store = () => {
+  let timer=0,dirty=Boolean(read(key));
+  const owner=form.dataset.familyDraft,other=form.dataset.resumeOwner,resume=owner?'qiyam-family-resume:'+owner:other?'qiyam-form-resume:'+other:'';
+  const resumeValue=owner?form.dataset.familyId:other?JSON.stringify({action:form.dataset.resumeAction,key:form.dataset.resumeKey}):'';
+  function flush(){
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (!form.isConnected) return;
-      const now = snapshot(form);
-      try { JSON.stringify(now) === initial ? drop(key) : localStorage.setItem(key, JSON.stringify({ ...now, at: Date.now() })); } catch { /* storage full */ }
-    }, 250);
-  };
-  form.addEventListener('input', store);
-  form.addEventListener('change', store);
-  form.addEventListener('click', event => { if (event.target.closest('[data-action=child-add],[data-action=remove-entry]')) setTimeout(() => { convertDates(form); store(); }, 50); });
-  const box = dialog();
-  box?.addEventListener('close', () => { clearTimeout(timer); if ((form.__saved && !form.querySelector('.error')?.textContent) || form.__dropOnClose) drop(key); }, { once: true });
+    if(!form.isConnected||form.__saved||form.__dropOnClose)return;
+    const now=snapshot(form);
+    try{
+      if(JSON.stringify(now)===initial&&!form.hasDraftFiles){
+        drop(key);if(resume&&localStorage.getItem(resume)===resumeValue)drop(resume);dirty=false;return;
+      }
+      dirty=true;
+      localStorage.setItem(key,JSON.stringify({...now,steps:[...form.querySelectorAll('details.family-step')].map(d=>d.open),scroll:dialog()?.scrollTop||0,at:Date.now()}));
+      if(resume){localStorage.setItem(resume,resumeValue);drop(owner?'qiyam-form-resume:'+owner:'qiyam-family-resume:'+other)}
+    }catch{}
+  }
+  const queue=()=>{clearTimeout(timer);timer=setTimeout(flush,140)};
+  form.addEventListener('input',queue);
+  form.addEventListener('change',queue);
+  form.addEventListener('family-draft-files',queue);
+  form.addEventListener('click',event=>{if(event.target.closest('[data-action=child-add],[data-action=remove-entry]'))setTimeout(()=>{convertDates(form);queue()},0)});
+  const box=dialog();
+  const saveHidden=()=>{if(document.hidden)flush()};
+  const saveStep=()=>{if(dirty)queue()};
+  if(owner){form.addEventListener('toggle',saveStep,true);box?.addEventListener('scroll',saveStep,{passive:true})}
+  window.addEventListener('pagehide',flush);
+  document.addEventListener('visibilitychange',saveHidden);
+  box?.addEventListener('close',()=>{
+    if(form.__saved||form.__dropOnClose){clearTimeout(timer);drop(key);if(resume&&localStorage.getItem(resume)===resumeValue)drop(resume);form.dispatchEvent(new Event('clear-family-files'))}
+    else flush();
+    window.removeEventListener('pagehide',flush);
+    document.removeEventListener('visibilitychange',saveHidden);
+    box.removeEventListener('scroll',saveStep);
+  },{once:true});
 }
 
 // Before the app reads a form: check every hand-typed date and hand it over as a real date.
@@ -150,7 +191,6 @@ document.addEventListener('submit', event => {
   try {
     const values = days.map(input => parseDay(input.value, labelOf(input)));
     days.forEach((input, i) => { input.type = 'date'; input.value = values[i]; });
-    form.__saved = true;
     // Back to text right after the app has read the values, in case the save fails and the form stays open.
     setTimeout(() => days.forEach(input => { if (input.isConnected) { const iso = input.value; input.type = 'text'; input.value = showDay(iso).replace(/^(\d)\//, '0$1/').replace(/\/(\d)\//, '/0$1/'); } }), 0);
   } catch (e) {
@@ -163,7 +203,7 @@ document.addEventListener('submit', event => {
 // Signing out clears the drafts kept on this phone.
 document.addEventListener('click', event => {
   if (event.target.closest('[data-action=logout]')) {
-    try { Object.keys(localStorage).filter(k => k.startsWith('qiyam-draft:') || k === 'qiyam-cache').forEach(k => localStorage.removeItem(k)); } catch { /* blocked */ }
+    try { Object.keys(localStorage).filter(k => k.startsWith('qiyam-draft:') || (k.startsWith('qiyam-family-resume:') || k.startsWith('qiyam-form-resume:')) || k === 'qiyam-cache').forEach(k => localStorage.removeItem(k)); } catch { /* blocked */ }
   }
 }, true);
 

@@ -3,7 +3,9 @@ const STICKERS=[
  ['🤲','جزاك الله خيرًا'],['👍','تمام'],['❤️','ربنا يكرمك'],['🙏','شكرًا'],
  ['🚗','في الطريق'],['📍','وصلت'],['✅','خلصت'],['📦','الشنط جاهزة'],
  ['💪','يلا بينا'],['🤝','معاك'],['⏰','هتأخر شوية'],['🎉','مبروك'],
- ['😂','هههه'],['🤔','ممم'],['☕','استراحة'],['🌙','رمضان كريم']
+ ['😂','هههه'],['🤔','ممم'],['☕','استراحة'],['🌙','رمضان كريم'],
+ ['🎉','احتفال','move'],['💪','همة الفريق','move'],['📦','الشُنط جاهزة','move'],['💛','شكرًا يا فريق','move'],
+ ['👏','برافو','sound',[523,659,784]],['✅','تم','sound',[659,880]],['🔔','تنبيه','sound',[740,587,740]]
 ];
 const PAGE=50,MAX_VOICE=180;
 let app,state={list:[],ids:new Set(),oldest:null,done:false,loaded:false,loading:null,reply:null,draft:'',unread:0},root=null,media=new Map(),rec=null,poll=0;
@@ -12,6 +14,8 @@ const esc=x=>app.clean(x);
 const me=()=>{const s=app.session&&app.session();return app.demo?(app.viewer()||{}).email:s&&s.user&&s.user.id};
 const myEmail=()=>((app.viewer()||{}).email||'').toLowerCase();
 const isMine=msg=>app.demo?msg.sender_email===myEmail():msg.sender===me();
+const chatDraftKey=()=> 'qiyam-chat-draft:'+myEmail();
+const saveChatDraft=value=>{state.draft=value;try{if(value)localStorage.setItem(chatDraftKey(),value);else localStorage.removeItem(chatDraftKey())}catch{}};
 const readKey=()=>'qiyam-chat-read:'+myEmail();
 const lastRead=()=>localStorage.getItem(readKey())||'';
 const markRead=()=>{const last=state.list[state.list.length-1];if(last)localStorage.setItem(readKey(),last.created_at);state.unread=0;badge()};
@@ -133,9 +137,12 @@ function quote(m){
 }
 function content(m){
  if(m.deleted_at)return'<p class="chat-gone">الرسالة دي اتمسحت</p>';
- if(m.kind==='sticker'){const s=STICKERS[+m.body]||['💬',''];return'<div class="sticker" role="img" aria-label="'+esc(s[1])+'"><span class="sticker-emoji">'+s[0]+'</span><span class="sticker-text">'+esc(s[1])+'</span></div>'}
+ if(m.kind==='sticker'){
+  const s=STICKERS[+m.body]||['💬',''];
+  return '<div class="sticker '+(s[2]==='move'?'sticker-moving':'')+'"><span class="sticker-emoji" aria-hidden="true">'+s[0]+'</span><span class="sticker-text">'+esc(s[1])+'</span>'+(s[2]==='sound'?'<button type="button" class="btn secondary small sticker-sound" data-sticker-sound="'+esc(m.body)+'">تشغيل الصوت</button>':'')+'</div>';
+ }
  if(m.kind==='voice')return'<div class="voice" data-media="'+esc(m.media)+'"><button type="button" class="voice-play" aria-label="شغّل الفويس"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z" fill="currentColor"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg></button><div class="voice-track"><span class="voice-fill"></span></div><span class="voice-time">'+secs(m.duration)+'</span></div>';
- if(m.kind==='image')return'<button type="button" class="chat-photo" data-media="'+esc(m.media)+'" aria-label="افتح الصورة"><span class="chat-photo-wait"></span></button>'+(m.body?'<p class="chat-text">'+linkify(m.body)+'</p>':'');
+ if(m.kind==='image')return'<button type="button" class="chat-photo '+(m.body==='[qiyam-sticker]'?'sticker-photo':'')+'" data-media="'+esc(m.media)+'" aria-label="افتح الصورة"><span class="chat-photo-wait"></span></button>'+(m.body&&m.body!=='[qiyam-sticker]'?'<p class="chat-text">'+linkify(m.body)+'</p>':'');
  return'<p class="chat-text">'+linkify(m.body)+'</p>';
 }
 function bubble(m,prev){
@@ -189,7 +196,7 @@ function shell(){
  '<div class="chat-list" role="log" aria-live="polite" aria-relevant="additions"></div>'+
  '<button type="button" class="chat-jump" hidden aria-label="انزل لآخر رسالة">↓</button>'+
  '<div class="chat-reply" hidden></div>'+
- '<div class="sticker-tray" hidden role="listbox" aria-label="الاستيكرات">'+STICKERS.map((s,i)=>'<button type="button" class="sticker-pick" data-sticker="'+i+'" role="option" aria-label="'+esc(s[1])+'"><span>'+s[0]+'</span><small>'+esc(s[1])+'</small></button>').join('')+'</div>'+
+ '<div class="sticker-tray" hidden aria-label="الاستيكرات">'+[["عادية",undefined],["متحركة","move"],["صوتية","sound"]].map(([title,kind])=>'<section class="sticker-pack"><strong>'+title+'</strong><div>'+STICKERS.map((s,i)=>s[2]===kind?'<button type="button" class="sticker-pick" data-sticker="'+i+'" aria-label="'+esc(s[1])+'"><span>'+s[0]+'</span><small>'+esc(s[1])+'</small></button>':'').join('')+'</div></section>').join('')+'<label class="btn secondary small sticker-import">+ استيكر من الجهاز<input type="file" accept="image/webp,image/png,image/jpeg" hidden></label></div>'+
  '<form class="chat-compose" autocomplete="off">'+
   '<button type="button" class="c-btn c-sticker" aria-label="استيكرات" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0M9 9.5h.01M15 9.5h.01"/></svg></button>'+
   '<label class="c-field"><span class="sr">رسالتك</span><textarea name="text" rows="1" maxlength="4000" placeholder="اكتب رسالة" enterkeyhint="send"></textarea></label>'+
@@ -206,7 +213,7 @@ async function mount(){
  if(root===host&&host.querySelector('.chat'))return;
  root=host;host.innerHTML=shell();document.documentElement.classList.add('in-chat');
  bind();fit();
- const ta=$('textarea');ta.value=state.draft;grow(ta);sync();
+ const ta=$('textarea');ta.value=localStorage.getItem(chatDraftKey())||'';saveChatDraft(ta.value);grow(ta);sync();
  if(!state.loaded){$('.chat-list').innerHTML='<div class="chat-loading" aria-label="بيحمّل">'+'<i></i>'.repeat(4)+'</div>';try{await loadFirst()}catch(e){$('.chat-list').innerHTML='<div class="chat-empty"><strong>مقدرناش نحمّل الشات</strong><p>اتأكد من النت وجرّب تاني.</p><button type="button" class="btn small chat-again">جرّب تاني</button></div>';return}}
  else catchUp().catch(()=>{});
  paintAll();scrollEnd(false);markRead();startPoll();
@@ -231,16 +238,23 @@ function bind(){
  ta.addEventListener('input',()=>{state.draft=ta.value;grow(ta);sync()});
  ta.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(hover:hover)').matches){e.preventDefault();form.requestSubmit()}});
  form.addEventListener('submit',e=>{e.preventDefault();const text=ta.value.trim();if(!text){startRec();return}
-  ta.value='';state.draft='';grow(ta);sync();send({kind:'text',body:text})});
+  ta.value='';saveChatDraft('');grow(ta);sync();send({kind:'text',body:text})});
  $('.c-sticker').onclick=()=>{const tray=$('.sticker-tray'),open=tray.hidden;tray.hidden=!open;$('.c-sticker').setAttribute('aria-expanded',String(open))};
  $('.sticker-tray').onclick=e=>{const b=e.target.closest('[data-sticker]');if(!b)return;$('.sticker-tray').hidden=true;$('.c-sticker').setAttribute('aria-expanded','false');send({kind:'sticker',body:b.dataset.sticker})};
+ $('.sticker-import input').onchange=async e=>{
+  const input=e.target,file=input.files[0];input.value='';if(!file)return;
+  if(file.size>2*1024*1024){app.notify('اختار استيكر أصغر من ٢ ميجابايت.');return}
+  if(!['image/webp','image/png','image/jpeg'].includes(file.type)){app.notify('اختار WebP أو PNG أو JPG.');return}
+  try{const blob=file.type==='image/webp'?file:await shrink(file,512,.86);$('.sticker-tray').hidden=true;$('.c-sticker').setAttribute('aria-expanded','false');await send({kind:'image',body:'[qiyam-sticker]'},blob)}catch{app.notify('تعذّر تجهيز الاستيكر.')}
+ };
  $('.c-photo input').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;
-  try{const blob=await shrink(file,1600,.82);const caption=ta.value.trim();ta.value='';state.draft='';grow(ta);sync();send({kind:'image',body:caption||null},blob)}catch{app.notify('الصورة دي مش مدعومة.')}};
+  try{const blob=await shrink(file,1600,.82);const caption=ta.value.trim();ta.value='';saveChatDraft('');grow(ta);sync();send({kind:'image',body:caption||null},blob)}catch{app.notify('الصورة دي مش مدعومة.')}};
  $('.chat-jump').onclick=()=>scrollEnd(true);
  list.addEventListener('scroll',()=>{if(list.scrollHeight-list.scrollTop-list.clientHeight<80){$('.chat-jump').hidden=true}if(list.scrollTop<60)loadOlder()},{passive:true});
  list.addEventListener('click',e=>{
   const older=e.target.closest('.chat-older');if(older){loadOlder();return}
   const again=e.target.closest('.chat-again');if(again){state.loaded=false;root=null;mount();return}
+  const sound=e.target.closest('[data-sticker-sound]');if(sound){playStickerSound(Number(sound.dataset.stickerSound));return}
   const play=e.target.closest('.voice-play');if(play){playVoice(play.closest('.voice'));return}
   const photo=e.target.closest('.chat-photo img');if(photo){openPhoto(photo.src);return}
   const jump=e.target.closest('[data-jump]');if(jump){const el=root.querySelector('.msg[data-id="'+CSS.escape(jump.dataset.jump)+'"]');if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1200)}return}
@@ -324,6 +338,20 @@ async function send(fields,blob){
  add([m]);appendNew([m]);
  if(m.local&&m.kind==='image'){const el=root&&root.querySelector('.msg[data-id="'+m.id+'"] .chat-photo');if(el)el.innerHTML='<img src="'+m.local+'" alt="صورة من الشات">'}
  await deliver(m);
+}
+let stickerAudio;
+async function playStickerSound(index){
+ const tones=STICKERS[index]?.[3], AudioEngine=window.AudioContext||window.webkitAudioContext;
+ if(!tones||!AudioEngine)return;
+ try{
+  stickerAudio??=new AudioEngine();
+  await stickerAudio.resume();
+  tones.forEach((frequency,i)=>{
+   const node=stickerAudio.createOscillator(),gain=stickerAudio.createGain(),at=stickerAudio.currentTime+i*.14;
+   node.frequency.value=frequency;gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.075,at+.02);gain.gain.exponentialRampToValueAtTime(.0001,at+.17);
+   node.connect(gain).connect(stickerAudio.destination);node.start(at);node.stop(at+.18);
+  });
+ }catch{app.notify('الصوت مش متاح دلوقتي.')}
 }
 let audio=null,playing=null;
 async function playVoice(box){

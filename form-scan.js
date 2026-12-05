@@ -65,9 +65,13 @@ function fill(form, data) {
   form.querySelectorAll('details').forEach(d => { d.open = true; });
   const id = digitsOnly(data.nationalId), mobile = digitsOnly(data.mobile);
   let count = 0;
-  const plain = ['father','name', 'relation', 'address', 'familySize', 'years', 'registered', 'house', 'rent', 'marital', 'job', 'income', 'disability',
-    'disabilityDetails', 'priority', 'trousseau', 'trousseauDetails', 'needs', 'notes', 'region'];
+  const plain = ['father','name', 'relation', 'address', 'familySize', 'years', 'registered', 'house', 'rent', 'marital', 'job', 'income', 'needs', 'notes', 'region'];
   for (const key of plain) count += setValue(form, key, ['familySize', 'years', 'rent'].includes(key) ? digitsOnly(data[key]) || data[key] : data[key], unsure.has(key));
+  const priority=String(data.priority||'');
+  if(priority)count+=setValue(form,'priority',priority==='3'?'4':priority,unsure.has('priority'));
+  if(data.trousseau==='yes'&&form.elements.trousseau){form.elements.trousseau.checked=true;form.elements.trousseau.dispatchEvent(new Event('change',{bubbles:true}));count++}
+  const health=[data.disabilityDetails,...(Array.isArray(data.children)?data.children:[]).filter(child=>child.health).map(child=>[child.name,child.health].filter(Boolean).join(' — '))].filter(Boolean).join('\n');
+  if(health)count+=setValue(form,'healthNotes',health,unsure.has('disabilityDetails'));
   count += setValue(form, 'nationalId', id || data.nationalId, unsure.has('nationalId'));
   count += setValue(form, 'mobile', mobile || data.mobile, unsure.has('mobile'));
   const idWhy = idProblem(id), mobileWhy = mobileProblem(mobile);
@@ -89,8 +93,6 @@ function fill(form, data) {
       count += setValue(form, 'birthday', child.birthday, childUnsure.has('birthday') || !child.birthday, row);
       count += setValue(form, 'gender', child.gender, childUnsure.has('gender'), row);
       count += setValue(form, 'school', child.school, childUnsure.has('school'), row);
-      count += setValue(form, 'health', child.health, childUnsure.has('health'), row);
-      count += setValue(form, 'childNotes', child.notes, childUnsure.has('notes'), row);
     });
   }
   const checks = form.querySelectorAll('.scan-check').length;
