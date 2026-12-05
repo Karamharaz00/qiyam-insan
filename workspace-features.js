@@ -425,8 +425,10 @@ function navigation(){
  ask.type='button';
  ask.className='assistant-robot-launch';
  ask.setAttribute('aria-haspopup','dialog');
+ ask.setAttribute('aria-label','اسأل قيم');
+ ask.title='اسأل قيم';
  ask.setAttribute('aria-controls','dialog');
- ask.innerHTML='<span class="assistant-robot-avatar" aria-hidden="true"><span class="assistant-robot-antenna"></span><span class="assistant-robot-face"><span class="assistant-robot-eye"></span><span class="assistant-robot-eye"></span></span></span><span class="assistant-robot-label">اسأل قيم</span>';
+ ask.innerHTML='<span class="assistant-robot-avatar" aria-hidden="true"><span class="assistant-robot-antenna"></span><span class="assistant-robot-face"><span class="assistant-robot-eye"></span><span class="assistant-robot-eye"></span></span></span>';
  ask.addEventListener('click',()=>openAssistant(current));
  main.parentElement.append(ask);
  if(tools){tools.insertAdjacentHTML('afterbegin',"<button type=\"button\" data-theme-switch aria-label=\"الوضع الداكن\" title=\"تبديل المظهر\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"><path class=\"moon\" d=\"M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z\"/><g class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></g></svg></button>");tools.firstElementChild.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'))}
