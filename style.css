@@ -446,7 +446,7 @@ aside nav button:not([aria-current]):hover{background:#e4f2e9;color:#143e39}
 .product-details{grid-column:1/-1;color:var(--muted);font-size:12px}.product-details summary{cursor:pointer;width:fit-content}.product-details>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0 0}
 .team-tools{position:relative}.team-tools>summary{list-style:none;display:grid;place-items:center;cursor:pointer;min-width:44px;height:38px;border-radius:12px;color:var(--ink);background:var(--sunken);font-weight:700;letter-spacing:2px}.team-tools>summary::-webkit-details-marker{display:none}
 .tools-tray{z-index:14;position:absolute;top:calc(100% + 5px);inset-inline-end:0;display:grid;gap:6px;min-width:156px;padding:9px;border:1px solid var(--line);border-radius:15px;background:var(--surface);box-shadow:var(--shadow)}
-.tools-tray [data-theme-switch]{display:flex;justify-content:center;gap:8px;width:100%;border-radius:11px}.tools-tray button{min-height:40px}
+.top-tools>[data-theme-switch]{flex:none;width:38px;height:38px}.tools-tray button{min-height:40px}
 [data-theme=dark] :is(dialog form,dialog fieldset,.pack-details,.component,.product-strip){color:var(--ink);border-color:var(--line)}
 [data-theme=dark] dialog :is(input:not([type=checkbox],[type=radio]),textarea,select){background:#112125;color:#e1eee9;border-color:#506767}
 [data-theme=dark] dialog fieldset{background:var(--sunken)}

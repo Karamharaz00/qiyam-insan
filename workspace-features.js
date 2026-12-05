@@ -435,9 +435,8 @@ function navigation(){
    const toggle=document.createElement('summary');toggle.setAttribute('aria-label','أدوات التطبيق');toggle.title='أدوات التطبيق';toggle.textContent='•••';menu.append(toggle);
    const tray=document.createElement('div');tray.className='tools-tray';
    for(const child of [...tools.children]){
-     if(child.matches('.sync,.demo'))continue;
+     if(child.matches('.sync,.demo,[data-theme-switch]'))continue;
      if(child.matches('.context-add')){for(const action of [...child.querySelectorAll('div button')])tray.append(action);child.remove();continue}
-     if(child.hasAttribute('data-theme-switch')){const label=document.createElement('span');label.textContent='تبديل المظهر';child.append(label)}
      tray.append(child);
    }
    tray.addEventListener('click',e=>{if(e.target.closest('button'))menu.open=false});
