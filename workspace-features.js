@@ -238,13 +238,52 @@ function organizeFamily(form){
  grid.prepend(tail);
  form.addEventListener('invalid',e=>{const step=e.target.closest('.family-step');if(step)step.open=true},true);
 }
-let lastSection='';
+const filterResults={
+  'family-search':'#family-list','family-filter':'#family-list','need-filter':'#family-list',
+  'trousseau-filter':'#family-list','family-sort':'#family-list',
+  stockQuery:'#stock-list',stockFilter:'#stock-list',stockSort:'#stock-list',
+  itemSearch:'#event-products',eventStockFilter:'#event-products'
+};
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let filterMotionTimer;
+function markFilter(control){
+  const initial=control.tagName==='SELECT'?control.options[0]?.value:'';
+  control.toggleAttribute('data-filter-active',control.value!==initial);
+}
+function filterFeedback(event){
+  const control=event.target;
+  const selector=filterResults[control.name]||filterResults[control.id];
+  if(!selector||(control.tagName==='SELECT'?event.type!=='change':event.type!=='input'))return;
+  markFilter(control);
+  clearTimeout(filterMotionTimer);
+  if(reduceMotion.matches)return;
+  filterMotionTimer=setTimeout(()=>{
+    if(!control.isConnected||reduceMotion.matches)return;
+    const results=document.querySelector(selector);
+    if(!results)return;
+    const rows=[...results.querySelectorAll('tbody tr:not([hidden]),.family,.empty')].slice(0,6);
+    for(const [index,row] of rows.entries()){
+      if(!row.animate)continue;
+      for(const animation of row.getAnimations())if(animation.id==='filter-feedback')animation.cancel();
+      const animation=row.animate([{opacity:.78,translate:'0 5px'},{opacity:1,translate:'0 0'}],
+        {duration:210,delay:index*13,easing:'cubic-bezier(.2,.75,.25,1)',fill:'backwards'});
+      animation.id='filter-feedback';
+    }
+  },event.type==='input'?110:0);
+}
+document.addEventListener('input',filterFeedback);
+document.addEventListener('change',filterFeedback);
+let lastScreen='';
 function navigation(){
  const nav=document.querySelector('aside nav'),main=document.querySelector('main.main');
  const items=[...nav.querySelectorAll('[data-key]')];
  const current=nav.querySelector('[aria-current]')?.dataset.key;
  main.dataset.section=current;
- if(lastSection!==current){main.classList.add('page-enter');lastSection=current}
+ const activeTab=main.querySelector('.warehouse-tabs .btn:not(.secondary)')?.dataset.key;
+ const detail=main.querySelector('[data-action="family-back"],[data-action="campaign-back"]')?.dataset.action;
+ const screen=[current,activeTab,detail].join(':');
+ if(lastScreen!==screen){main.classList.add('page-enter');lastScreen=screen}
+ main.querySelectorAll('.quantity-filters select,.quantity-filters input[type=search]').forEach(markFilter);
  if(current==='warehouse'&&editStock())bindIntake(main.querySelector('#quick-intake'),{rows:()=>records('warehouse'),save:saveRecord,refresh:refreshStock,notify,qty:stockQuantity,unit:stockUnit,create:entry=>{
    warehouseForm();const fields=box.querySelector('form').elements;fields.name.value=entry.name;fields.quantity.value=entry.amount;
    if(entry.unit)fields.packUnit.value=entry.unit;syncWarehouse(box.querySelector('form'));fields.packUnit.focus();

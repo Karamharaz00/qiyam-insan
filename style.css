@@ -952,3 +952,49 @@ main .tools>label{display:grid;gap:4px;font-size:.82rem}
  .quantity-table tbody th>small{font-size:.71rem}
  .quantity-status{font-size:.68rem;padding-inline:4px}
 }
+
+
+main .tools,.stock-tools.quantity-filters{gap:6px;padding-block:2px 4px;margin-block:9px 12px;align-items:end}
+main .tools>label{gap:2px;font-size:.75rem}
+main .tools :is(input,select){height:36px;min-height:36px;padding-block:4px;padding-inline:8px;border-radius:9px;font-size:.8rem;line-height:1.3}
+main .tools select{max-width:9.5rem}
+main .quantity-filters input[type=search]{width:9rem;max-width:45vw}
+main .quantity-filters>.btn{min-height:36px;padding-block:4px;padding-inline:9px;font-size:.78rem}
+main .quantity-filters :is(input,select)[data-filter-active]{border-color:var(--iris);background:var(--iris-soft);color:var(--iris-ink)}
+main .quantity-filters :is(input,select):focus-visible{outline:2px solid var(--iris);outline-offset:-2px}
+@media (pointer:coarse){
+ main .tools :is(input,select),main .quantity-filters>.btn{height:38px;min-height:38px}
+ main .tools input[type=search]{font-size:16px}
+}
+.finance-overview header{position:relative;isolation:isolate;overflow:hidden}
+.finance-overview header::after{
+ content:"";position:absolute;z-index:-1;pointer-events:none;
+ inset-block-start:-88px;inset-inline-end:-48px;width:235px;height:235px;border-radius:50%;
+ border:1px solid #e9cd9270;
+ background:radial-gradient(circle,#efcc8b52,transparent 68%);
+ box-shadow:0 0 0 17px #e9cd9216,0 0 0 36px #e9cd920d,0 0 0 58px #e9cd9208;
+}
+.main .quantity-edit{transition:background-color .16s ease,color .16s ease,border-color .16s ease,transform .16s ease}
+.main .quantity-edit:hover{background:var(--iris-soft);color:var(--iris-ink)}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes qiyam-panel-in{from{opacity:.62;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+ @keyframes qiyam-tile-in{from{opacity:.55;transform:translateX(13px) scale(.97)}to{opacity:1;transform:translateX(0) scale(1)}}
+ @keyframes qiyam-warm-glow{from{opacity:.1;transform:translate(-33px,15px) scale(.76)}to{opacity:1;transform:translate(0,0) scale(1)}}
+ @keyframes qiyam-balance-in{from{opacity:.4;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+ @keyframes qiyam-progress-in{from{transform:scaleX(.12);opacity:.55}to{transform:scaleX(1);opacity:1}}
+ @keyframes qiyam-table-in{from{opacity:.7;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+ .main.page-enter>*{animation:qiyam-panel-in .32s cubic-bezier(.2,.75,.25,1) backwards;animation-delay:0s}
+ .main.page-enter>.panel:nth-child(-n+5){animation-delay:30ms}
+ .main.page-enter .family:nth-child(n+9),.main.page-enter .list>.row:nth-child(n+9){animation:none}
+ .main.page-enter[data-section=home] .section-tiles .module-card{animation:qiyam-tile-in .39s cubic-bezier(.22,.78,.28,1) backwards}
+ .main.page-enter[data-section=home] .section-tiles .module-card:nth-child(2n){animation-delay:35ms}
+ .main.page-enter[data-section=home] .section-tiles .module-card:nth-child(n+5){animation-delay:65ms}
+ .main.page-enter[data-section=home] .section-tiles .module-card:nth-child(n+9){animation-delay:95ms}
+ .main.page-enter .finance-overview header::after{animation:qiyam-warm-glow 1.05s cubic-bezier(.18,.7,.24,1) both}
+ .main.page-enter .finance-overview header strong{animation:qiyam-balance-in .44s .08s ease-out both}
+ .main.page-enter .dashboard-target progress{animation:qiyam-progress-in .64s .08s ease-out both;transform-origin:right}
+ .main.page-enter .quantity-table tbody tr:nth-child(-n+6){animation:qiyam-table-in .24s .04s ease-out backwards}
+ .module-card .module-icon{transition:transform .24s cubic-bezier(.2,.8,.3,1.35),background-color .2s,color .2s}
+ .module-card:is(:hover,:focus-visible) .module-icon{transform:rotate(-7deg) scale(1.09)}
+ .main .quantity-edit:active{transform:scale(.93)}
+}
