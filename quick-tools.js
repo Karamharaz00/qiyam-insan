@@ -54,7 +54,7 @@ function regionDialog(){
 
 function afterRender(page){
  const main=document.querySelector('main.main');if(!main||!app())return;
- if(page==='home'){const day=main.querySelector('.day-card')||main.querySelector('.next-meeting');if(day&&!main.querySelector('.attention'))day.insertAdjacentHTML('afterend',attention())}
+ if(page==='home'){const day=main.querySelector('.dashboard-overview');if(day&&!main.querySelector('.attention'))day.insertAdjacentHTML('afterend',attention())}
  if(page==='families'&&app().canFamilies&&app().canFamilies()&&!main.querySelector('.region-nudge')){
   const miss=noRegion().length,stats=main.querySelector('.stats');
   if(miss&&stats)stats.insertAdjacentHTML('afterend','<button type="button" class="region-nudge" data-att="regions"><span aria-hidden="true">📍</span><span><strong>'+esc(countWord(miss,'أسرة من غير منطقة','أسرتين من غير منطقة','أسر من غير منطقة','أسرة من غير منطقة'))+'</strong><small>اضغط هنا وحددهم كلهم من شاشة واحدة</small></span></button>');

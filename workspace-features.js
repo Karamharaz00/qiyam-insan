@@ -150,20 +150,40 @@ document.addEventListener('keydown',e=>{
   e.target.focus();
 });
 const directories={families:'family',campaigns:'campaign',warehouse:'warehouse',donors:'donor',volunteers:'volunteer',areas:'region',updates:'update'};
+function dashboardArt(name){
+  return '<img class="dashboard-art dashboard-art-'+name+'" src="./dashboard-'+name+'.webp" alt="" width="240" height="240">';
+}
 function teamFinances(){
   if(!canMoney())return '';
   const money=cashSummary(moneyRows());
-  return '<section class="panel finance-overview"><header><h2>فلوس الفريق</h2><span>الرصيد المتاح</span><strong>'+moneyValue(money.balance)+'</strong></header><div class="finance-parts">'+
-   [['التارجيت المحصّل',money.target],['التبرعات',money.donations],['المصروفات',money.expenses]].map(([label,value])=>'<div><span>'+label+'</span><b>'+moneyValue(value)+'</b></div>').join('')+
-   '</div>'+(money.fines?'<small>التبرعات تشمل '+moneyValue(money.fines)+' غرامات مدفوعة</small>':'')+'</section>';
+  const totalCollected=money.target+money.donations;
+  const targetShare=totalCollected>0?Math.min(100,Math.max(0,100*money.target/totalCollected)):0;
+  return '<section class="panel finance-overview dashboard-balance" aria-label="فلوس الفريق">'+
+   '<header class="dashboard-art-card"><div class="dashboard-card-copy"><h2>فلوس الفريق</h2><span>الرصيد المتاح</span><strong>'+moneyValue(money.balance)+'</strong></div>'+dashboardArt('fund')+'</header>'+
+   '<div class="dashboard-ledger"><dl class="dashboard-breakdown">'+
+   [['target','التارجيت المحصّل',money.target],['gifts','التبرعات',money.donations],['spend','المصروفات',money.expenses]].map(([kind,label,value])=>
+    '<div class="dashboard-ledger-row '+kind+'"><dt><span class="dashboard-ledger-dot" aria-hidden="true"></span>'+label+'</dt><dd>'+moneyValue(value)+'</dd></div>').join('')+
+   '</dl>'+(totalCollected>0?'<div class="dashboard-income-bar" aria-hidden="true"><span style="--target:'+targetShare+'%"></span></div>':'')+
+   (money.fines?'<small>التبرعات تشمل '+moneyValue(money.fines)+' غرامات مدفوعة</small>':'')+
+   '</div></section>';
 }
-function personalTarget(){
-  const email=getViewer().email;
-  const person=records('volunteer').find(row=>row.data.email&&row.data.email===email);
-  const summary=person&&targets().find(row=>row.volunteer===person.id);
+function personalTarget(summary){
   if(!summary)return '';
   const percent=summary.target>0?Math.max(0,Math.min(100,Math.round(summary.paid*100/summary.target))):100;
-  return '<section class="dashboard-target panel"><div><h2>تارجتي</h2><strong>دفعت '+moneyValue(summary.paid)+'</strong><small>من '+moneyValue(summary.target)+'</small></div><progress max="100" value="'+percent+'" aria-label="نسبة التارجيت المدفوعة"></progress>'+button('تفاصيل التارجيت','jump-target','secondary small')+'</section>';
+  return '<section class="dashboard-target dashboard-art-card panel"><div class="dashboard-card-copy"><h2>تارجتي</h2><strong>'+moneyValue(summary.paid)+'</strong><small>من '+moneyValue(summary.target)+'</small>'+
+  '<progress max="100" value="'+percent+'" aria-label="نسبة التارجيت المدفوعة"></progress>'+
+  button('تفاصيل التارجيت','jump-target','secondary small')+'</div>'+dashboardArt('target')+'</section>';
+}
+function upcomingMeeting(meeting){
+  let date='';
+  if(meeting){
+    const stamp=new Date(meeting.meetingDate.slice(0,10)+'T12:00:00Z');
+    date=new Intl.DateTimeFormat('ar-EG',{weekday:'short',day:'numeric',month:'long',timeZone:'UTC'}).format(stamp);
+  }
+  return '<section class="panel next-meeting dashboard-art-card"><div class="dashboard-card-copy"><h2>الاجتماع الجاي</h2><strong>'+clean(meeting?.name||'لسه مفيش موعد')+'</strong>'+
+    (meeting?'<p>'+clean([date,meeting.meetingDate.slice(11,16),meeting.place].filter(Boolean).join(' · '))+'</p>':'')+
+    (meeting?button('عرض التفاصيل','nav','meeting-action small','updates'):editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action small'):button('تحديثات الفريق','nav','meeting-action small','updates'))+
+    '</div>'+dashboardArt('meeting')+'</section>';
 }
 function dashboard(){
   const pages=visiblePages();
@@ -175,19 +195,12 @@ function dashboard(){
     return '<button type="button" class="module-card" data-action="nav" data-key="'+k+'"><span class="module-icon" aria-hidden="true"></span><strong>'+clean(label)+'</strong><i class="section-arrow" aria-hidden="true"></i></button>';
   }).join('');
   const own=records('volunteer').find(r=>r.data.email===getViewer().email);
+  const summary=own&&targets().find(row=>row.volunteer===own.id);
   const today=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Cairo'}).format(new Date());
-  const stamp=new Date((meeting?.meetingDate||now).slice(0,10)+'T12:00:00Z');
-  const month=new Intl.DateTimeFormat('ar-EG',{month:'long',timeZone:'UTC'}).format(stamp);
-  return '<header class="overview-head"><p>'+today+'</p><h1>لوحة الفريق</h1></header>'+
-    teamFinances()+personalTarget()+
-    '<section class="panel next-meeting"><div><h2>الاجتماع الجاي</h2><strong>'+clean(meeting?.name||'لسه مفيش موعد')+'</strong>'+
-    (meeting?'<p>'+clean([meeting.meetingDate.slice(11,16),meeting.place,meeting.notes].filter(Boolean).join(' · '))+'</p>':'')+
-    (meeting?button('عرض التحديثات','nav','meeting-action','updates'):editMeeting()?button('+ تحديد اجتماع','meeting-edit','meeting-action'):button('تحديثات الفريق','nav','meeting-action','updates'))+
-    '</div><div class="date-leaf"><span>'+clean(month)+'</span><b>'+num(stamp.getUTCDate())+'</b><small>'+clean(meeting?'موعد الفريق':'اليوم')+'</small></div></section>'+
-
-
+  const greeting=own?.data.name?.trim().split(/\s+/)[0];
+  return '<header class="overview-head dashboard-welcome"><div><p>'+today+'</p><h1>'+(greeting?'أهلًا، '+clean(greeting):'لوحة الفريق')+'</h1></div></header>'+
+    '<div class="dashboard-overview'+(canMoney()?' has-finances':'')+(summary?' has-target':'')+'">'+teamFinances()+personalTarget(summary)+upcomingMeeting(meeting)+'</div>'+
     '<h2 class="section-title">أقسام الفريق</h2><div class="section-tiles">'+tiles+'</div>'+
-
     panel('آخر تحديثات الفريق',named(updates.slice(-4).reverse(),r=>line(r.data.name,[r.data.meetingDate?.replace('T',' '),r.data.notes].filter(Boolean).join(' · '))),button('كل التحديثات','nav','secondary small','updates'));
 }
 document.addEventListener('input',({target})=>{

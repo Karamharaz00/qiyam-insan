@@ -998,3 +998,90 @@ main .quantity-filters :is(input,select):focus-visible{outline:2px solid var(--i
  .module-card:is(:hover,:focus-visible) .module-icon{transform:rotate(-7deg) scale(1.09)}
  .main .quantity-edit:active{transform:scale(.93)}
 }
+
+/* Illustrated dashboard */
+.dashboard-welcome{margin-block:12px 18px}
+.dashboard-welcome p{margin:0 0 3px;font-size:.81rem;font-weight:600}
+.dashboard-welcome h1{margin:0;line-height:1.15}
+.dashboard-overview{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.dashboard-overview>.panel{margin:0;box-shadow:none}
+.dashboard-art-card{
+ position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.42fr) minmax(76px,.86fr);
+ align-items:center;gap:5px;padding:clamp(12px,2vw,22px);overflow:hidden;min-width:0;
+}
+.dashboard-card-copy{position:relative;z-index:1;min-width:0}
+.dashboard-card-copy :is(h2,strong,p,small){overflow-wrap:anywhere}
+.dashboard-card-copy h2{font-size:.87rem;font-weight:650;margin:0 0 6px}
+.dashboard-card-copy strong{display:block;line-height:1.23}
+.dashboard-art{
+ width:100%;height:100%;max-height:150px;object-fit:contain;object-position:center;
+ pointer-events:none;user-select:none;align-self:center;
+}
+.dashboard-balance{overflow:hidden;background:#123640;color:#ecf7f3;border:1px solid #2f5961;border-radius:23px}
+.dashboard-balance header.dashboard-art-card{
+ display:grid;gap:4px;min-height:142px;padding:clamp(14px,2.8vw,25px);
+ background:radial-gradient(ellipse at 90% 114%,#7dbab133,transparent 54%),linear-gradient(135deg,#183e49,#377783);
+}
+.dashboard-balance header::after{content:none}
+.dashboard-balance .dashboard-card-copy span{display:block;color:#def1ed}
+.dashboard-balance .dashboard-card-copy strong{margin-block-start:4px;font-size:clamp(1.45rem,4vw,2.48rem);font-variant-numeric:tabular-nums}
+.dashboard-ledger{padding:8px 15px 13px}
+.dashboard-breakdown{margin:0}
+.dashboard-ledger-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-block-end:1px solid #e8f9f019;font-size:.82rem}
+.dashboard-ledger-row:last-child{border:0}
+.dashboard-ledger-row dt{display:flex;gap:8px;align-items:center;color:#d7edea}
+.dashboard-ledger-row dd{margin:0;font-weight:650;text-align:end;color:#faf8ee}
+.dashboard-ledger-dot{flex:none;width:7px;height:7px;border-radius:50%;background:#99d0c2}
+.gifts .dashboard-ledger-dot{background:#efe5c4}.spend .dashboard-ledger-dot{background:#eab388}
+.dashboard-income-bar{height:4px;border-radius:6px;background:#efe5c4;overflow:hidden;margin:5px 0 2px}
+.dashboard-income-bar>span{display:block;height:100%;width:var(--target);background:#99d0c2}
+.dashboard-ledger>small{color:#c9e5df;display:block;margin-top:7px;font-size:.72rem}
+.dashboard-overview .dashboard-target{
+ color:#183d42;background:#e8e4d7;border-color:#dbd7ca;min-height:142px;border-radius:21px;
+}
+.dashboard-overview .dashboard-target>.dashboard-card-copy{display:block}
+.dashboard-target .dashboard-card-copy strong{font-size:clamp(1.2rem,3vw,1.75rem)}
+.dashboard-target .dashboard-card-copy small{display:block;color:#3c5455;margin-top:3px}
+.dashboard-target .dashboard-card-copy progress{display:block;margin:9px 0 7px;height:8px;width:100%;accent-color:#246368}
+.dashboard-target .dashboard-card-copy .btn{font-size:.72rem;min-height:29px;padding:4px 8px;color:#21474b;border-color:#6b8887;background:transparent}
+.dashboard-overview .next-meeting{
+ display:grid;min-height:130px;border-radius:21px;color:#f6fbf7;border:1px solid #42666b;
+ background:radial-gradient(ellipse at 92% 97%,#72a5a145,transparent 57%),#224d58;
+}
+.dashboard-overview .next-meeting::before{display:none}
+.dashboard-overview .next-meeting h2{color:#dcefee}
+.dashboard-overview .next-meeting strong{font-size:clamp(1.05rem,2.4vw,1.45rem)}
+.dashboard-overview .next-meeting p{font-size:.75rem;margin:5px 0 0}
+.dashboard-overview .meeting-action{margin:9px 0 0;min-height:32px;font-size:.73rem;padding:4px 10px;background:#e6eee1;color:#173b42}
+.dashboard-overview .meeting-action:hover{background:#f8f2dc;color:#16353c}
+[data-theme=dark] .dashboard-overview .dashboard-target{background:#25434a;color:#f5eee0;border-color:#4c676b}
+[data-theme=dark] .dashboard-target .dashboard-card-copy small{color:#c7dad9}
+[data-theme=dark] .dashboard-target .dashboard-card-copy .btn{color:#ebefe2;border-color:#7e9a9b}
+[data-theme=dark] .dashboard-target .dashboard-card-copy progress{accent-color:#a8cfba}
+[data-theme=dark] .dashboard-overview .next-meeting{background:radial-gradient(ellipse at 93% 100%,#73a9ac42,transparent 60%),#183942}
+@media(min-width:700px){
+ .dashboard-overview:is(.has-finances,.has-target){grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ .dashboard-overview.has-finances.has-target{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+ .dashboard-overview.has-finances.has-target .dashboard-balance{grid-row:span 2;display:flex;flex-direction:column}
+ .dashboard-overview.has-finances.has-target .dashboard-balance header{flex:1}
+}
+@media(max-width:420px){
+ .dashboard-overview{gap:9px}
+ .dashboard-art-card,.dashboard-balance header.dashboard-art-card{grid-template-columns:minmax(0,1.45fr) minmax(75px,.85fr)}
+ .dashboard-art{max-height:116px}
+ .dashboard-ledger{padding-inline:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes dashboard-art-in{
+  0%{opacity:.45;transform:translate(-12px,8px) rotate(-3deg) scale(.92)}
+  66%{opacity:1;transform:translate(2px,-3px) rotate(1deg) scale(1.025)}
+  100%{opacity:1;transform:translate(0,0) rotate(0) scale(1)}
+ }
+ @keyframes dashboard-split-in{from{transform:scaleX(.18);opacity:.55}to{transform:scaleX(1);opacity:1}}
+ .main.page-enter .dashboard-art{animation:dashboard-art-in .7s cubic-bezier(.2,.68,.28,1) both}
+ .main.page-enter .dashboard-art-target{animation-delay:90ms}
+ .main.page-enter .dashboard-art-meeting{animation-delay:170ms}
+ .main.page-enter .dashboard-income-bar{animation:dashboard-split-in .55s .12s ease-out both;transform-origin:right}
+ .dashboard-art-card .dashboard-art{transition:transform .32s cubic-bezier(.22,.7,.28,1)}
+ @media(hover:hover){.dashboard-art-card:hover .dashboard-art{transform:translateY(-4px) rotate(2deg)}}
+}
