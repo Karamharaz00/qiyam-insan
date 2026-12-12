@@ -1327,3 +1327,101 @@ dialog.list-sheet[open]{display:grid;gap:15px}
 @media(prefers-reduced-motion:no-preference){
  @keyframes notice-appear{from{translate:0 6px;opacity:.6}to{translate:none;opacity:1}}
 }
+
+/* Chat reactions and live calls */
+.chat-head .chat-logo{padding:0;overflow:hidden;border:0;cursor:pointer}
+.chat-logo .face{width:100%;height:100%;object-fit:cover}
+.qi-call-buttons,.qi-actions,.qi-modes,.qi-ring,.qi-invite,.qi-compact,.ring-info,.qi-stage header,.qi-picker header,.qi-controls,.qi-tile footer{display:flex;align-items:center;gap:8px}
+.qi-call-buttons button,.qi-react,.reaction-counts button,.qi-menu button,.qi-picker button,.qi-stage button,.qi-ring button,.qi-compact button,.qi-invite button{
+ display:inline-flex;justify-content:center;align-items:center;gap:7px;font:inherit;border:0;cursor:pointer;background:var(--sunken);color:var(--ink);border-radius:14px;min-height:42px;padding:8px 12px;font-size:14px;font-weight:600
+}
+.qi-call-buttons button{padding:0;width:43px;color:var(--iris-ink);background:var(--iris-soft)}
+.qi-call-buttons button:last-child,.qi-accept,.qi-group,.qi-modes button[aria-pressed=true]{background:#12645c!important;color:#fff!important}
+.qi-call-buttons svg,.qi-picker svg,.qi-stage svg,.qi-ring svg{flex:none}
+.qi-react{width:30px;min-height:34px;flex:none;padding:0;background:transparent;color:var(--muted);align-self:center;opacity:.85}
+.msg{gap:3px}
+.chat .bubble{max-width:min(calc(100vw - 124px),520px)}
+.chat .chat-photo{min-width:min(150px,52vw);max-width:100%;overflow:hidden}
+.chat .chat-photo img,.chat .voice{max-width:100%}
+.reaction-counts{display:flex;gap:4px;flex-wrap:wrap;clear:both;padding-top:5px}
+.reaction-counts:empty,.qi-invites:empty,.qi-warning:empty,.qi-stage [hidden],.qi-compact[hidden]{display:none}
+.reaction-counts button{min-height:29px;border-radius:18px;padding:3px 7px;gap:4px;font-size:16px;background:var(--surface);border:1px solid var(--line)}
+.reaction-counts button b{font-size:12px}
+.reaction-counts button[aria-pressed=true],.qi-menu button[aria-pressed=true]{border-color:var(--iris);box-shadow:0 0 0 1px var(--iris);background:var(--iris-soft)}
+dialog.qi-menu,dialog.qi-picker{inset:0;margin:auto;padding:18px;border:0;width:min(430px,95vw);border-radius:24px;color:var(--ink);background:var(--surface);max-height:88dvh}
+.qi-picker header,.qi-stage header,.qi-tile footer,.qi-invite{justify-content:space-between}
+.qi-icon{padding:6px!important;width:42px}
+.qi-icon span,.qi-compact .qi-end span{display:none}
+.qi-menu .reaction-picker{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-bottom:15px}
+.qi-menu .reaction-picker button{font-size:24px;padding:2px;min-width:0;background:transparent}
+.qi-actions{flex-wrap:wrap;gap:6px}
+.qi-actions button{flex:auto;font-size:13px;padding:8px}
+.qi-actions [data-m=del]{color:var(--rose-ink);background:var(--rose-soft)}
+.qi-modes{margin-top:16px;background:var(--sunken);padding:4px;border-radius:17px}
+.qi-modes button{flex:1}
+.qi-picker .qi-consent,.qi-picker .qi-warning,.qi-stage small,.qi-invite small,.qi-ring small,.qi-group small{display:block;font-size:13px;color:var(--muted);font-weight:400;line-height:1.55;margin-top:3px}
+.qi-picker .qi-consent{margin:12px 0}
+.qi-picker .qi-warning{color:var(--rose-ink);margin-top:12px}
+.qi-picker button:disabled{opacity:.55;cursor:wait}
+.qi-pickrows>button,.qi-roster button{width:100%;text-align:start;justify-content:flex-start;gap:14px;padding:12px 16px}
+.qi-group small{color:#c0eee5}
+.qi-pickrows input{margin:14px 0;width:100%;height:44px}
+.qi-roster{max-height:34dvh;overflow:auto;display:grid;gap:5px}
+.qi-picker .qi-contact{background:transparent;border:1px solid var(--line);overflow-wrap:anywhere}
+.qi-contact svg{color:var(--iris-ink)}
+.qi-ring,.qi-compact{position:fixed;z-index:90;inset-inline:12px;top:calc(12px + env(safe-area-inset-top,0px));margin-inline:auto;max-width:420px;padding:12px 14px;border-radius:22px;box-shadow:0 12px 38px #00171f40;border:1px solid var(--line);background:var(--surface);color:var(--ink)}
+.ring-info{flex:1;min-width:0;overflow-wrap:anywhere}
+.qi-ring .qi-decline,.qi-stage .qi-end,.qi-compact .qi-end{background:#be3548;color:white}
+.qi-ring .ring-info>svg{color:var(--iris-ink)}
+.qi-invites{max-height:22%;overflow:auto;flex:none}
+.qi-invite{padding:10px 16px;background:var(--iris-soft);color:var(--iris-ink);font-size:14px}
+.qi-compact{padding:7px;max-width:328px;background:#103e3d;border-color:#4e8074}
+.qi-compact .qi-resume{flex:1;background:transparent;color:white}
+.qi-compact .qi-end svg,.qi-controls .qi-end svg{transform:rotate(135deg)}
+dialog.qi-stage{inset:0;margin:auto;width:min(900px,96vw);height:min(820px,94dvh);max-height:none;max-width:none;border:0;border-radius:28px;background:radial-gradient(circle at 90% 0,#215650,#0d242b 62%);color:white;padding:20px}
+dialog.qi-stage[open]{display:flex;flex-direction:column;gap:18px}
+.qi-stage::backdrop{background:#03161cca;backdrop-filter:blur(8px)}
+.qi-stage header{color:white;background:transparent}
+.qi-stage small{color:#bddbd8}
+.qi-stage button:not(.qi-end){background:#ffffff19;color:#fff}
+.qi-stage button[aria-pressed=true]{background:#e6f5f2;color:#163b3b}
+.qi-grid{display:grid;min-height:0;flex:1;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:10px}
+.qi-grid[data-count="1"]{grid-template-columns:1fr}
+.qi-grid:is([data-count="3"],[data-count="5"]) .qi-tile:last-child{grid-column:1/-1}
+.qi-stage header>div,.qi-picker header>strong{min-width:0;overflow-wrap:anywhere}
+.qi-stage header b,.ring-info strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ring-info>div{min-width:0}
+.qi-stage .qi-icon,.qi-ring button{flex-shrink:0}
+.qi-stage .qi-retry{font-size:12px}
+.qi-tile footer small{flex-shrink:0}
+.qi-tile{background:linear-gradient(145deg,#275550,#16363e);position:relative;isolation:isolate;overflow:hidden;display:grid;place-items:center;border:1px solid #b5ecdf24;border-radius:21px;min-height:0}
+.qi-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;background:#091b20}
+.qi-tile.self video{transform:scaleX(-1)}
+.qi-tile.show-camera video{opacity:1}
+.qi-tile.show-camera .qi-initial{display:none}
+.qi-initial{width:clamp(52px,10vw,106px);aspect-ratio:1;display:grid;place-items:center;background:#b1e3cf;color:#16403f;border-radius:50%;font-size:clamp(23px,4vw,46px);box-shadow:0 0 0 10px #c9ffed0c,0 0 0 22px #b2f1e209}
+.qi-tile footer{position:absolute;bottom:0;inset-inline:0;padding:28px 14px 12px;background:linear-gradient(transparent,#051b21bf);font-size:13px;color:white}
+.qi-tile footer b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qi-tile button{position:absolute;inset:auto 10% 25%}
+.qi-controls{justify-content:center;flex-wrap:wrap;gap:10px}
+.qi-controls button{flex-direction:column;min-width:84px;border-radius:20px;gap:5px;font-size:12px;padding:11px}
+@media(max-width:600px){
+ dialog.qi-menu,dialog.qi-picker{inset:auto 0 0;border-radius:22px 22px 0 0;width:100%;max-width:100%;padding:18px 12px calc(20px + var(--safe-b))}
+ dialog.qi-stage{width:100%;height:100dvh;border-radius:0;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(14px + var(--safe-b))}
+ .qi-grid[data-count="2"]{grid-template-columns:1fr}
+ .qi-menu .reaction-picker button{font-size:clamp(21px,6vw,26px)}
+ .qi-controls button{flex:1;min-width:62px;padding-inline:6px}
+ .qi-tile footer{font-size:12px;padding:22px 10px 8px}
+ .chat-head{padding:9px 10px}
+ .chat-list{padding-inline:8px}
+ .qi-call-buttons{gap:5px}
+ .qi-ring{gap:6px;padding:10px}
+}
+@media(hover:hover){.qi-react{opacity:0}.msg:hover .qi-react,.qi-react:focus-visible{opacity:1}.qi-contact:hover,.qi-actions button:hover{background:var(--iris-soft)}}
+@media(prefers-reduced-motion:no-preference){
+ .qi-menu .reaction-picker button,.qi-react,.qi-call-buttons button,.qi-controls button{transition:transform .17s ease,opacity .17s ease}
+ .qi-menu .reaction-picker button:hover{transform:translateY(-4px) scale(1.18)}
+ .qi-controls button:active,.qi-call-buttons button:active{transform:scale(.94)}
+ .reaction-counts button,.qi-invite,.qi-ring{animation:qi-pop .24s cubic-bezier(.2,.7,.25,1.3)}
+ @keyframes qi-pop{from{opacity:.4;transform:scale(.85) translateY(6px)}}
+}

@@ -1,4 +1,6 @@
 // شات الفريق: نص + استيكرات + فويس + صور. خفيف: بيرسم الرسائل الجديدة بس، والملفات بتتحمّل لما تتفتح.
+import {setupReactions,hydrateReactions,reactionBar,messageMenu,react} from './chat-reactions.js';
+import {callHeader,installCalls,bindCalls,pickCall,isCalling,refreshCalls} from './team-calls.js';
 const STICKERS=[
  ['🤲','جزاك الله خيرًا'],['👍','تمام'],['❤️','ربنا يكرمك'],['🙏','شكرًا'],
  ['🚗','في الطريق'],['📍','وصلت'],['✅','خلصت'],['📦','الشنط جاهزة'],
@@ -74,7 +76,7 @@ async function loadFirst(){
  if(state.loaded)return;
  if(state.loading)return state.loading;
  state.loading=(async()=>{
-  const page=await fetchPage();add(page.reverse());
+  const owner=me(),page=await fetchPage();if(owner!==me())return;add(page.reverse());
   state.oldest=state.list[0]?.created_at||null;state.done=page.length<PAGE;state.loaded=true;
  })().finally(()=>{state.loading=null});
  return state.loading;
@@ -83,15 +85,19 @@ async function loadOlder(){
  if(state.done||!state.oldest||state.busyOlder)return;
  state.busyOlder=true;
  try{const list=$('.chat-list'),h=list.scrollHeight;
-  const page=await fetchPage(state.oldest);state.done=page.length<PAGE;add(page.reverse());state.oldest=state.list[0]?.created_at||state.oldest;
+  const owner=me(),page=await fetchPage(state.oldest);if(owner!==me()||!list.isConnected)return;state.done=page.length<PAGE;add(page.reverse());state.oldest=state.list[0]?.created_at||state.oldest;
   paintAll();list.scrollTop=list.scrollHeight-h;
  }catch(e){app.notify('مقدرناش نجيب الرسائل القديمة. جرّب تاني.')}finally{state.busyOlder=false}
 }
 async function catchUp(){
- const last=state.list.filter(m=>!m.pending).pop();
+ const owner=me(),last=state.list.filter(m=>!m.pending).pop();
  if(!state.loaded){await loadFirst();return true}
- if(!last)return false;
- const rows=await fetchSince(last.created_at);const added=add(rows);
+ if(!last){
+  const page=await fetchPage();if(owner!==me())return false;const added=add(page.reverse());
+  if(added.length)onNew(added);
+  return !!added.length;
+ }
+ const rows=await fetchSince(last.created_at);if(owner!==me())return false;const added=add(rows);
  if(added.length)onNew(added);
  return added.length>0;
 }
@@ -149,7 +155,7 @@ function bubble(m,prev){
  const mine=isMine(m),first=!prev||prev.sender!==m.sender||dayKey(prev.created_at)!==dayKey(m.created_at)||(new Date(m.created_at)-new Date(prev.created_at))>6e5;
  const cls='msg '+(mine?'mine':'theirs')+(first?' first':'')+(m.kind==='sticker'&&!m.deleted_at?' is-sticker':'')+(m.pending?' pending':'')+(m.failed?' failed':'');
  const tick=mine?(m.failed?'<button type="button" class="retry" aria-label="إعادة الإرسال">!</button>':m.pending?'<i class="clock" aria-label="بيتبعت"></i>':'<i class="sent" aria-label="اتبعتت">✓</i>'):'';
- return'<div class="'+cls+'" data-id="'+esc(m.id)+'">'+(!mine?(first?face(m):'<span class="face-gap"></span>'):'')+'<div class="bubble">'+(!mine&&first?'<b class="who" style="--h:'+hue(m.sender_name)+'">'+esc(m.sender_name)+'</b>':'')+quote(m)+content(m)+'<span class="meta">'+timeFmt.format(new Date(m.created_at))+tick+'</span></div></div>';
+ return'<div class="'+cls+'" data-id="'+esc(m.id)+'">'+(!mine?(first?face(m):'<span class="face-gap"></span>'):'')+'<div class="bubble">'+(!mine&&first?'<b class="who" style="--h:'+hue(m.sender_name)+'">'+esc(m.sender_name)+'</b>':'')+quote(m)+content(m)+'<span class="meta">'+timeFmt.format(new Date(m.created_at))+tick+'</span>'+reactionBar(m)+'</div>'+(!m.pending&&!m.failed&&!m.deleted_at?'<button type="button" class="qi-react" aria-label="تفاعل أو رد"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="13" r="8.5"/><path d="M8 15q3 4 6 0M8 11h.1m5.8 0h.1M19 2v6m-3-3h6"/></svg></button>':'')+'</div>';
 }
 function listHtml(){
  let out='',prevDay='',prev=null;
@@ -157,7 +163,7 @@ function listHtml(){
  for(const m of state.list){const d=dayKey(m.created_at);if(d!==prevDay){out+='<div class="chat-day"><span>'+esc(dayLabel(d))+'</span></div>';prevDay=d;prev=null}out+=bubble(m,prev);prev=m}
  return out||'<div class="chat-empty"><span aria-hidden="true">👋</span><strong>ابدأ الكلام مع الفريق</strong><p>اكتب رسالة، أو ابعت استيكر أو فويس.</p></div>';
 }
-function paintAll(){const list=$('.chat-list');if(!list)return;list.innerHTML=listHtml();hydrate(list)}
+function paintAll(){const list=$('.chat-list');if(!list)return;list.innerHTML=listHtml();hydrate(list);hydrateReactions()}
 function repaint(m){
  const el=root&&root.querySelector('.msg[data-id="'+CSS.escape(m.id)+'"]');if(!el)return;
  const i=state.list.indexOf(m);const tmp=document.createElement('div');tmp.innerHTML=bubble(m,state.list[i-1]);
@@ -192,7 +198,7 @@ async function loadPhoto(btn){
 function shell(){
  const team=app.records('volunteer').length;
  return'<section class="chat" aria-label="شات الفريق">'+
- '<header class="chat-head"><div class="chat-title"><span class="chat-logo" aria-hidden="true">💬</span><div><h1>شات الفريق</h1><small>'+(team?new Intl.NumberFormat('ar-EG').format(team)+' متطوع · الرسايل للفريق بس':'الرسايل للفريق بس')+'</small></div></div><button type="button" class="btn secondary small" data-avatar-change>صورتك</button></header>'+
+ '<header class="chat-head"><div class="chat-title"><button type="button" class="chat-logo" data-avatar-change aria-label="تغيير صورتك" title="تغيير صورتك">'+app.face(app.records('volunteer').find(v=>v.data.email===myEmail())?.id,app.viewer()?.email||'ق')+'</button><div><h1>شات الفريق</h1><small>'+(team?team.toLocaleString('ar-EG')+' متطوع':'فريق قيم إنسان')+'</small></div></div>'+callHeader()+'</header><div class="qi-invites"></div>'+
  '<div class="chat-list" role="log" aria-live="polite" aria-relevant="additions"></div>'+
  '<button type="button" class="chat-jump" hidden aria-label="انزل لآخر رسالة">↓</button>'+
  '<div class="chat-reply" hidden></div>'+
@@ -212,10 +218,11 @@ async function mount(){
  if(!host){root=null;return}
  if(root===host&&host.querySelector('.chat'))return;
  root=host;host.innerHTML=shell();document.documentElement.classList.add('in-chat');
- bind();fit();
+ bind();fit();bindCalls(root);
  const ta=$('textarea');ta.value=localStorage.getItem(chatDraftKey())||'';saveChatDraft(ta.value);grow(ta);sync();
- if(!state.loaded){$('.chat-list').innerHTML='<div class="chat-loading" aria-label="بيحمّل">'+'<i></i>'.repeat(4)+'</div>';try{await loadFirst()}catch(e){$('.chat-list').innerHTML='<div class="chat-empty"><strong>مقدرناش نحمّل الشات</strong><p>اتأكد من النت وجرّب تاني.</p><button type="button" class="btn small chat-again">جرّب تاني</button></div>';return}}
+ if(!state.loaded){$('.chat-list').innerHTML='<div class="chat-loading" aria-label="بيحمّل">'+'<i></i>'.repeat(4)+'</div>';try{await loadFirst()}catch(e){if(host!==root||!host.isConnected)return;$('.chat-list').innerHTML='<div class="chat-empty"><strong>مقدرناش نحمّل الشات</strong><p>اتأكد من النت وجرّب تاني.</p><button type="button" class="btn small chat-again">جرّب تاني</button></div>';return}}
  else catchUp().catch(()=>{});
+ if(host!==root||!host.isConnected)return;
  paintAll();scrollEnd(false);markRead();startPoll();
 }
 function fit(){
@@ -228,7 +235,7 @@ function fit(){
 }
 addEventListener('resize',()=>{if(root)fit()});window.visualViewport&&visualViewport.addEventListener('resize',()=>{if(root){fit();const l=$('.chat-list');l&&l.scrollHeight-l.scrollTop-l.clientHeight<200&&scrollEnd(false)}});
 function leaveCheck(){if(!document.querySelector('#chat-root')){document.documentElement.classList.remove('in-chat');root=null;stopPoll()}}
-function startPoll(){stopPoll();poll=setInterval(()=>{if(!document.querySelector('#chat-root')){leaveCheck();return}if(!document.hidden)catchUp().then(()=>markRead()).catch(()=>{})},app.demo?4000:25000)}
+function startPoll(){stopPoll();poll=setInterval(()=>{if(!document.querySelector('#chat-root')){leaveCheck();return}if(!document.hidden){hydrateReactions();catchUp().then(()=>markRead()).catch(()=>{})}},app.demo?4000:25000)}
 function stopPoll(){clearInterval(poll);poll=0}
 function grow(ta){ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,140)+'px'}
 function sync(){const form=$('.chat-compose');if(!form)return;form.classList.toggle('has-text',!!form.text.value.trim())}
@@ -252,6 +259,8 @@ function bind(){
  $('.chat-jump').onclick=()=>scrollEnd(true);
  list.addEventListener('scroll',()=>{if(list.scrollHeight-list.scrollTop-list.clientHeight<80){$('.chat-jump').hidden=true}if(list.scrollTop<60)loadOlder()},{passive:true});
  list.addEventListener('click',e=>{
+  const reaction=e.target.closest('[data-emoji]');if(reaction){react(reaction.closest('.msg').dataset.id,reaction.dataset.emoji);return}
+  const picker=e.target.closest('.qi-react');if(picker){menu(picker.closest('.msg'));return}
   const older=e.target.closest('.chat-older');if(older){loadOlder();return}
   const again=e.target.closest('.chat-again');if(again){state.loaded=false;root=null;mount();return}
   const sound=e.target.closest('[data-sticker-sound]');if(sound){playStickerSound(Number(sound.dataset.stickerSound));return}
@@ -275,18 +284,13 @@ function paintReply(){
 }
 function menu(el){
  const m=state.list.find(x=>x.id===el.dataset.id);if(!m||m.deleted_at||m.pending)return;
- root.querySelector('.msg-menu')?.remove();
- const admin=(app.viewer()||{}).role==='admin';
- const pop=document.createElement('div');pop.className='msg-menu';pop.setAttribute('role','menu');
- pop.innerHTML='<button type="button" role="menuitem" data-m="reply">رد</button>'+(m.kind==='text'?'<button type="button" role="menuitem" data-m="copy">نسخ</button>':'')+((isMine(m)||admin)?'<button type="button" role="menuitem" data-m="del" class="danger">مسح</button>':'');
- el.querySelector('.bubble').append(pop);pop.querySelector('button').focus();
- const close=ev=>{if(ev&&pop.contains(ev.target))return;pop.remove();document.removeEventListener('pointerdown',close,true)};
- setTimeout(()=>document.addEventListener('pointerdown',close,true));
- pop.onclick=async e=>{const act=e.target.closest('[data-m]')?.dataset.m;close();
+ if(m.failed)return;
+ messageMenu(m,isMine(m)||app.viewer()?.role==='admin',async act=>{
+  if(act==='call'){pickCall(false,{id:m.sender,name:m.sender_name});return}
   if(act==='reply'){state.reply=m.id;paintReply()}
   if(act==='copy'){try{await navigator.clipboard.writeText(m.body);app.notify('اتنسخت.')}catch{}}
   if(act==='del'){if(!confirmDel())return;try{await hide(m.id);Object.assign(m,{deleted_at:new Date().toISOString(),body:null,media:null});repaint(m)}catch{app.notify('مقدرناش نمسح الرسالة.')}}
- };
+ });
 }
 function confirmDel(){return window.confirm('تمسح الرسالة دي عند الكل؟')}
 
@@ -316,8 +320,10 @@ function pickMime(){
 }
 async function startRec(){
  if(rec)return;
+ if(isCalling()){app.notify('اقفل المكالمة قبل تسجيل فويس.');return}
  const kind=pickMime();if(!kind||!navigator.mediaDevices){app.notify('الموبايل ده مش بيدعم تسجيل الفويس من المتصفح.');return}
  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch{app.notify('محتاجين إذن المايك عشان نسجّل. فعّله من إعدادات المتصفح.');return}
+ if(isCalling()||!onChat()){stream.getTracks().forEach(t=>t.stop());return}
  const r=new MediaRecorder(stream,{mimeType:kind.type,audioBitsPerSecond:32000}),chunks=[];
  rec={r,stream,chunks,kind,start:Date.now(),timer:0,send:false};
  r.ondataavailable=e=>e.data.size&&chunks.push(e.data);
@@ -340,8 +346,9 @@ async function send(fields,blob){
  await deliver(m);
 }
 let stickerAudio;
-async function playStickerSound(index){
- const tones=STICKERS[index]?.[3], AudioEngine=window.AudioContext||window.webkitAudioContext;
+function playStickerSound(index){return playChime(STICKERS[index]?.[3])}
+async function playChime(tones,quiet=false){
+ const AudioEngine=window.AudioContext||window.webkitAudioContext;
  if(!tones||!AudioEngine)return;
  try{
   stickerAudio??=new AudioEngine();
@@ -351,7 +358,7 @@ async function playStickerSound(index){
    node.frequency.value=frequency;gain.gain.setValueAtTime(.0001,at);gain.gain.exponentialRampToValueAtTime(.075,at+.02);gain.gain.exponentialRampToValueAtTime(.0001,at+.17);
    node.connect(gain).connect(stickerAudio.destination);node.start(at);node.stop(at+.18);
   });
- }catch{app.notify('الصوت مش متاح دلوقتي.')}
+ }catch{if(!quiet)app.notify('الصوت مش متاح دلوقتي.')}
 }
 let audio=null,playing=null;
 async function playVoice(box){
@@ -378,7 +385,7 @@ function openPhoto(src){
 // ---------- realtime ----------
 function onNew(added){
  const others=added.filter(m=>!isMine(m)&&!m.deleted_at);
- if(onChat()&&root){appendNew(added);markRead();return}
+ if(root?.isConnected){appendNew(added);if(onChat()){markRead();return}}
  if(others.length){state.unread+=others.length;badge();const m=others[others.length-1];
   const what=m.kind==='voice'?'بعت فويس':m.kind==='image'?'بعت صورة':m.kind==='sticker'?'بعت استيكر':String(m.body||'').slice(0,60);
   app.notify('💬 '+m.sender_name+': '+what)}
@@ -423,10 +430,19 @@ let installed=false;
 export function installChat(api){
  if(installed)return;installed=true;
  app=api;
- window.qiyamChatMount=()=>{leaveCheck();mount()};
+ setupReactions(app,me);
+ installCalls(app,me,()=>!!rec);
+ let account;
+ window.addEventListener('qi-chat-exit',()=>{
+   stopPoll();stopRec(false);account=null;root=null;media.clear();
+   document.documentElement.classList.remove('in-chat');
+   state={list:[],ids:new Set(),oldest:null,done:false,loaded:false,loading:null,reply:null,draft:'',unread:0};
+ });
+ window.qiyamChatMount=()=>{if(account!==me()){account=me();refreshCalls()}leaveCheck();mount()};
  window.addEventListener('qiyam-chat',realtime);
+ window.addEventListener('qi-ring-tone',()=>playChime([523,659,784,659],true));
  window.qiyamChangeAvatar=changeAvatar;
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(onChat())catchUp().then(()=>markRead()).catch(()=>{});else countUnread()}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(onChat()){catchUp().then(()=>{if(onChat()){hydrateReactions();markRead()}}).catch(()=>{})}else countUnread()}});
  if(app.demo)window.addEventListener('storage',e=>{if(e.key===demoKey)catchUp().catch(()=>{})});
  countUnread();loadMyAvatar();
 }
