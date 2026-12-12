@@ -1,4 +1,5 @@
 import {compareNames,searchKey as norm,addListSearch,byName} from './directory.js';
+import {compactFilters,robotControls} from './list-controls.js';
 import {mountRobot} from './robot.js';
 import {cashSummary} from './ledger.js';
 import {bindIntake} from './stock-intake.js';
@@ -6,8 +7,8 @@ import {quantityTable} from './team-work.js';
 export function workspaceFeatures({dailyWork,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget,targets}){
 function stockCards(){
   const rows=stockList();
-  if(!rows.length)return empty('مفيش أصناف مطابقة.');
-  return quantityTable(['الصنف','الكمية','الحالة','سعر الوحدة'],rows.map(row=>{
+  if(!rows.length)return empty('مفيش أصناف مطابقة. جرّب تغيير البحث أو التصفية.');
+  return quantityTable(['الصنف',editStock()?'الكمية ✎':'الكمية','الحالة','سعر الوحدة'],rows.map(row=>{
     const d=row.data,id=clean(row.id),amount=stockQuantity(d),unit=clean(stockUnit(d)),state=stockState(d);
     const target=Number(d.target)||0,missing=Math.max(0,Math.round((target-amount)*1000)/1000);
     const details=clean(stockCaption(d))+(target?'<br>المستهدف '+num(target)+' '+unit+(missing?' · ناقص '+num(missing):''):'')+
@@ -29,6 +30,26 @@ function syncWarehouse(form){
   if(conversion){conversion.hidden=unit===conversion.dataset.old;form.elements.exchange.disabled=conversion.hidden;form.elements.exchange.required=!conversion.hidden;if(!conversion.hidden)form.elements.exchange.parentElement.firstChild.textContent='كل '+unit+' تساوي كام '+conversion.dataset.old+'؟'}
   form.elements.unitPrice.parentElement.firstChild.textContent='سعر '+unit+' بالجنيه';
   form.querySelector('#stock-target-unit').textContent='بوحدة '+unit;
+}
+function editQuantity(row){
+ const d=row.data.displayStock??row.data;
+ const unit=d.packUnit||stockUnit(d),packed=unit==='كرتونة';
+ const total=Number(d.quantity)||0;
+ dialog('تعديل كمية '+d.name,
+   '<div class="quantity-change full"><span>الموجود حاليًا</span><strong>'+clean(num(total)+' '+unit)+'</strong></div>'+
+   '<div class="full">'+input('quantity','الكمية الجديدة ('+unit+')',total,'number','required min="0" step="'+(packed?'1':'0.001')+'" max="10000000" inputmode="decimal"')+'</div>',
+   async values=>{
+     const quantity=Number(values.get('quantity'));
+     if(!Number.isFinite(quantity)||quantity<0||(packed&&!Number.isInteger(quantity)))throw Error('راجع الكمية الجديدة.');
+     const next={...d,quantity,everAvailable:Boolean(d.everAvailable||total>0||quantity>0)};
+     if(!row.data.displayStock){await saveRecord('warehouse',next,row);return}
+     // Linked campaigns may still use the previous unit. Keep its conversion intact.
+     const base=stockUnit(row.data);
+     const factor=base===stockUnit(next)?1:next.unitRates?.[base];
+     if(!(factor>0))throw Error('راجع معامل التحويل من تفاصيل الصنف.');
+     await saveRecord('warehouse',{...row.data,displayStock:next,everAvailable:next.everAvailable,quantity:stockQuantity(next)*factor},row);
+   },null,{done:'حفظ الكمية'});
+ const field=box.querySelector('[name=quantity]');field.focus();field.select();
 }
 function warehouseForm(row){
   const d=row?.data?.displayStock??row?.data??{};
@@ -329,6 +350,15 @@ function filterEventStock(){
 }
 document.addEventListener('change',({target})=>{
   if(target.name==='eventStockFilter')filterEventStock();
+  if(target.name==='eventSort'){
+    const body=document.querySelector('#event-products');
+    if(!body)return;
+    const weight=target.value==='missing'?1:target.value==='complete'?-1:0;
+    const rows=[...body.rows];
+    rows.sort((a,b)=>weight*(Number(b.dataset.missing==='yes')-Number(a.dataset.missing==='yes'))||
+      compareNames(a.dataset.productName,b.dataset.productName));
+    body.append(...rows);
+  }
   if(target.name==='stockSort'||target.name==='stockFilter'){
     if(target.name==='stockSort')stockSort=target.value;else stockFilter=target.value;
     document.querySelector('#stock-list').innerHTML=stockCards();
@@ -435,6 +465,7 @@ function navigation(){
  main.parentElement.append(ask);
  mountRobot(ask,()=>openAssistant(current));
  addListSearch(main,current,detail);
+ compactFilters(main);
  if(tools){tools.insertAdjacentHTML('afterbegin',"<button type=\"button\" data-theme-switch aria-label=\"الوضع الداكن\" title=\"تبديل المظهر\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"><path class=\"moon\" d=\"M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z\"/><g class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></g></svg></button>");tools.firstElementChild.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'))}
  if(tools){
    const menu=document.createElement('details');menu.className='team-tools';
@@ -448,6 +479,7 @@ function navigation(){
    tray.addEventListener('click',e=>{if(e.target.closest('button'))menu.open=false});
    menu.append(tray);tools.append(menu);
  }
+ robotControls(main,ask,()=>openAssistant(current));
  for(const item of items){
    item.classList.toggle('dock-item',['home','families','warehouse','volunteers','chat'].includes(item.dataset.key));
    const icon=main.querySelector('.module-card[data-key="'+item.dataset.key+'"] .module-icon');
@@ -466,18 +498,12 @@ function navigation(){
  };
  nav.append(more);
  if(current==='volunteers')main.querySelector('.hero')?.insertAdjacentHTML('afterend',dailyWork.day());
- if(current==='volunteers'||detail==='family-back'){
-   if(detail==='family-back'){
-     const docs=main.querySelector('#docs-panel');
-     const data=docs?.nextElementSibling;
-     if(data?.querySelector('.details'))docs.before(data);
-   }
-   const panels=[...main.querySelectorAll(':scope > .panel')];
-   if(panels.length>1){const jump=document.createElement('div');jump.className='jump-links';jump.setAttribute('role','group');jump.setAttribute('aria-label','انتقل إلى قسم');
-     for(const panel of panels){const title=panel.querySelector('h2');if(!title)continue;const link=document.createElement('button');link.type='button';link.textContent=title.textContent;link.onclick=()=>panel.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});jump.append(link)}
-     panels[0].before(jump);
-   }
+ if(detail==='campaign-back'){
+   const go=main.querySelector('[data-action="campaign-back"]');
+   const bar=document.createElement('div');bar.className='family-toolbar';
+   go.before(bar);bar.append(go);
  }
 }
-return {orderTargets,manualPeople,personSortControl,changePersonSort,orderedPeople,navigation,dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
+function bindPeople(main){addListSearch(main,'volunteers',false)}
+return {editQuantity,bindPeople,orderTargets,manualPeople,personSortControl,changePersonSort,orderedPeople,navigation,dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
 }

@@ -1,4 +1,5 @@
 // All operational answers use the signed-in member's already visible records.
+import {assistantActions} from './list-controls.js';
 const intents={
  meeting:['الاجتماع الجاي امتى','فين الاجتماع','ميعاد تجمع الفريق','عندنا اجتماع امتى','where is the next meeting'],
  goal:['فاضلي كام على التارجت','دفعت كام','تارجتي كام','المتبقي من المستهدف الشخصي','المبلغ المطلوب مني','my target'],
@@ -62,7 +63,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
   if(kind==='changes'){const latest=records('update').filter(r=>!r.data.task).slice(-3).reverse();return [latest.map(r=>[r.data.name,r.data.notes].filter(Boolean).join(' — ')).join('\n')||'مفيش تحديثات ظاهرة ليك حاليًا.',page]}
   if(kind==='balance')return ['رصيد الفريق حسب الحركات المسجلة '+money(balance(moneyRows())),page];
   if(kind==='family')return [editFamily()?'افتح الأسر واضغط «إضافة أسرة». ابدأ ببيانات الأب وولي الأمر، وكمّل الأقسام المطلوبة ثم اضغط «حفظ».':'تقدر تفتح ملفات الأسر المتاحة لحسابك. إضافة أسرة محتاجة صلاحية تعديل.',page];
-  if(kind==='attendance')return [attendance()?'افتح المتطوعين، اختار يوم التجمّع وعلّم «حضر» أو «غاب» جنب الاسم.':'تقدر تتابع مشاركاتك من المتطوعين. تسجيل الحضور للفريق محتاج صلاحية مسؤول حضور.',page];
+  if(kind==='attendance')return [attendance()?'افتح المتطوعين ← الحضور، اختار يوم التجمّع وعلّم «حضر» أو «غاب» جنب الاسم.':'تقدر تتابع مشاركاتك من المتطوعين. تسجيل الحضور للفريق محتاج صلاحية مسؤول حضور.',page];
   if(kind==='inventory'){
     const all=records('warehouse');const matched=all.filter(r=>normalize(q).includes(normalize(r.data.name)));
     const list=matched.length?matched:/خلص|نفد/.test(q)?all.filter(r=>Number(r.data.quantity)===0):all;
@@ -154,6 +155,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
   const keys=Object.keys(questions).filter(allowed).sort((a,b)=>Number(sections[b]===current)-Number(sections[a]===current)).slice(0,5);
   if(canPay()){const chip=document.createElement('button');chip.type='button';chip.className='chip';chip.textContent='تسجيل مساهمة';chip.onclick=()=>{field.value='سجّل ';field.focus()};chips.append(chip)}
   for(const key of keys){const chip=document.createElement('button');chip.type='button';chip.className='chip';chip.textContent=questions[key];chip.onclick=()=>ask(questions[key],key);chips.append(chip)}
+  assistantActions(box);
   const grow=()=>{field.style.height='auto';field.style.height=Math.min(field.scrollHeight,120)+'px'};
   field.addEventListener('input',grow);
   field.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();form.requestSubmit()}});
