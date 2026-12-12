@@ -118,12 +118,12 @@ export function compactFilters(main){
 }
 
 const labels={
- profile:'البيانات',children:'الأطفال',docs:'المستندات',aid:'المساعدات',updates:'المتابعات',
+ profile:'الملخص',children:'الأطفال',docs:'المستندات',aid:'المساعدات',updates:'المتابعات',
  people:'المتطوعين',attendance:'الحضور',target:'التارجت',fines:'الغرامات'
 };
 let lastScope='',active='';
 export function openTarget(){active='target';lastScope='team'}
-export function mountTabs(main,scope,loadDocs){
+export function mountTabs(main,scope,loadDocs,renderFamilyTab){
  if(!scope){lastScope='';active='';return}
  const team=scope==='team';
  const panels=[...main.querySelectorAll(':scope > .panel')];
@@ -147,6 +147,8 @@ export function mountTabs(main,scope,loadDocs){
  strip.setAttribute('aria-label',team?'المتطوعون':'ملف الأسرة');
  const buttons=[];
  const activate=(key,focus=false)=>{
+   const panel=groups.get(key);
+   if(!team&&panel.querySelector('[data-deferred]'))renderFamilyTab(key,panel);
    active=key;
    for(const [id,panel] of groups)panel.hidden=id!==key;
    for(const btn of buttons){
