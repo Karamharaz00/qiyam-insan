@@ -126,7 +126,7 @@ function restoreFamily(form,saved){
  const add=form.querySelector('[data-action=child-add]');
  for(const child of saved.children||[]){add.click();const row=entries.lastElementChild;if(!row)break;row.dataset.child=child.id;convertDates(row);assign(row,child.values)}
  assign(form,saved.family);
- for(const [i,step] of [...form.querySelectorAll('details.family-step')].entries())if(saved.steps?.length)step.open=Boolean(saved.steps[i]);
+ form.showStep?.(Number(saved.step)||0,false);
  requestAnimationFrame(()=>{if(form.isConnected&&dialog()?.open)dialog().scrollTop=saved.scroll||0});
  form.dispatchEvent(new Event('restore-family-files'));
 }
@@ -159,7 +159,7 @@ function watch(form) {
         drop(key);if(resume&&localStorage.getItem(resume)===resumeValue)drop(resume);dirty=false;return;
       }
       dirty=true;
-      localStorage.setItem(key,JSON.stringify({...now,steps:[...form.querySelectorAll('details.family-step')].map(d=>d.open),scroll:dialog()?.scrollTop||0,at:Date.now()}));
+      localStorage.setItem(key,JSON.stringify({...now,step:form.dataset.step,scroll:dialog()?.scrollTop||0,at:Date.now()}));
       if(resume){localStorage.setItem(resume,resumeValue);drop(owner?'qiyam-form-resume:'+owner:'qiyam-family-resume:'+other)}
     }catch{}
   }
@@ -171,7 +171,7 @@ function watch(form) {
   const box=dialog();
   const saveHidden=()=>{if(document.hidden)flush()};
   const saveStep=()=>{if(dirty)queue()};
-  if(owner){form.addEventListener('toggle',saveStep,true);box?.addEventListener('scroll',saveStep,{passive:true})}
+  if(owner){form.addEventListener('family-step-change',saveStep);form.addEventListener('toggle',saveStep,true);box?.addEventListener('scroll',saveStep,{passive:true})}
   window.addEventListener('pagehide',flush);
   document.addEventListener('visibilitychange',saveHidden);
   box?.addEventListener('close',()=>{
@@ -189,7 +189,7 @@ document.addEventListener('submit', event => {
   const days = [...form.querySelectorAll('input[data-day]')];
   const error = form.querySelector('.error');
   try {
-    const values = days.map(input => parseDay(input.value, labelOf(input)));
+    const values = days.map(input => {try{return parseDay(input.value, labelOf(input))}catch(e){form.revealField?.(input);throw e}});
     days.forEach((input, i) => { input.type = 'date'; input.value = values[i]; });
     // Back to text right after the app has read the values, in case the save fails and the form stays open.
     setTimeout(() => days.forEach(input => { if (input.isConnected) { const iso = input.value; input.type = 'text'; input.value = showDay(iso).replace(/^(\d)\//, '0$1/').replace(/\/(\d)\//, '/0$1/'); } }), 0);

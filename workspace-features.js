@@ -38,10 +38,11 @@ function editQuantity(row){
  dialog('تعديل كمية '+d.name,
    '<div class="quantity-change full"><span>الموجود حاليًا</span><strong>'+clean(num(total)+' '+unit)+'</strong></div>'+
    '<div class="full">'+input('quantity','الكمية الجديدة ('+unit+')',total,'number','required min="0" step="'+(packed?'1':'0.001')+'" max="10000000" inputmode="decimal"')+'</div>',
-   async values=>{
+   async (values,form)=>{
      const quantity=Number(values.get('quantity'));
      if(!Number.isFinite(quantity)||quantity<0||(packed&&!Number.isInteger(quantity)))throw Error('راجع الكمية الجديدة.');
      const next={...d,quantity,everAvailable:Boolean(d.everAvailable||total>0||quantity>0)};
+     form.quantityUndo={row,email:getViewer().email};
      if(!row.data.displayStock){await saveRecord('warehouse',next,row);return}
      // Linked campaigns may still use the previous unit. Keep its conversion intact.
      const base=stockUnit(row.data);
@@ -193,8 +194,9 @@ function teamFinances(){
 }
 function personalTarget(summary){
   if(!summary)return '';
+  const left=Math.max(0,summary.target-summary.paid);
   const percent=summary.target>0?Math.max(0,Math.min(100,Math.round(summary.paid*100/summary.target))):100;
-  return '<section class="dashboard-target dashboard-art-card panel"><div class="dashboard-card-copy"><h2>تارجتي</h2><strong>'+moneyValue(summary.paid)+'</strong><small>من '+moneyValue(summary.target)+'</small>'+
+  return '<section class="dashboard-target dashboard-art-card panel'+(summary.target>0&&!left?' achieved':'')+'"><div class="dashboard-card-copy"><h2>تارجتي</h2><strong>'+(left?'فاضل '+moneyValue(left):summary.target?'أحسنت، حققت التارجت!':'مفيش تارجت مطلوب')+'</strong><small>دفعت '+moneyValue(summary.paid)+' من '+moneyValue(summary.target)+'</small>'+
   '<progress max="100" value="'+percent+'" aria-label="نسبة التارجيت المدفوعة"></progress>'+
   button('تفاصيل التارجيت','jump-target','secondary small')+'</div>'+dashboardArt('target')+'</section>';
 }
@@ -328,7 +330,7 @@ function dashboard(){
   const greeting=own?.data.name?.trim().split(/\s+/)[0];
   return '<header class="overview-head dashboard-welcome"><div><p>'+today+'</p><h1>'+(greeting?'أهلًا، '+clean(greeting):'لوحة الفريق')+'</h1></div></header>'+
     '<div class="dashboard-overview'+(canMoney()?' has-finances':'')+(summary?' has-target':'')+'">'+teamFinances()+personalTarget(summary)+upcomingMeeting(meeting)+'</div>'+
-    sectionCarousel(pages)+
+    dailyWork.day(true)+sectionCarousel(pages)+
     panel('آخر تحديثات الفريق',named(updates.slice(-4).reverse(),r=>line(r.data.name,[r.data.meetingDate?.replace('T',' '),r.data.notes].filter(Boolean).join(' · '))),button('كل التحديثات','nav','secondary small','updates'));
 }
 document.addEventListener('input',({target})=>{
@@ -368,25 +370,78 @@ document.addEventListener('change',({target})=>{
 
 
 function organizeFamily(form){
- const grid=form.querySelector('.form-grid');
+ const grid=form.querySelector(':scope > .form-grid'),actions=form.querySelector('.dialog-actions');
+ const docs=form.querySelector('.family-attachments'),scan=form.querySelector('.scan-bar');
  const groups=[
- ['بيانات الأب',['father','deathDate']],
- ['ولي الأمر والتواصل',['name','relation','nationalId','marital','job','mobile','whatsapp']],
- ['السكن والعنوان',['region','house','address','landmark','rent']],
- ['أفراد الأسرة',['familySize']],
- ['الاحتياجات',['priority','trousseau','needs','income','pension']],
- ['التسجيل والمتابعة',['registered','years','assignee','visit','notes']],
- ['الحالة الصحية',['healthPerson','healthNotes']]];
- const tail=document.createDocumentFragment();
- for(const [title,fields] of groups){
-   const section=document.createElement('details');section.className='family-step full';section.open=fields.includes('name');
-   const heading=document.createElement('summary');heading.className='form-heading';heading.textContent=title;
-   const content=document.createElement('div');content.className='form-grid';section.append(heading,content);tail.append(section);
-   for(const field of fields){const label=form.elements[field]?.closest('label');if(label)content.append(label)}
-   if(title==='أفراد الأسرة'){const entries=form.querySelector('#entries');const heading=entries?.previousElementSibling;const control=entries?.nextElementSibling;if(entries&&heading&&control)content.append(heading,entries,control)}
+  ['ولي الأمر والتواصل',['name','mobile','whatsapp','relation','marital','nationalId','job']],
+  ['أفراد الأسرة',['familySize','father','deathDate']],
+  ['السكن والدخل',['region','address','landmark','house','rent','income','pension']],
+  ['الاحتياجات والمتابعة',['priority','needs','trousseau','assignee','visit','notes','registered','years','healthPerson','healthNotes']],
+  [docs?'المراجعة والمستندات':'مراجعة البيانات',[]]
+ ];
+ const entries=grid.querySelector('#entries'),children=[entries.previousElementSibling,entries,entries.nextElementSibling];
+ const progress=document.createElement('div');progress.className='step-progress';
+ const label=document.createElement('strong');label.setAttribute('aria-live','polite');
+ const steps=document.createElement('div');steps.className='step-buttons';
+ progress.append(label,steps);grid.before(progress);
+ function btn(text,run,cls='btn secondary'){
+   const el=document.createElement('button');el.type='button';el.className=cls;el.textContent=text;el.onclick=run;return el;
  }
- grid.prepend(tail);
- form.addEventListener('invalid',e=>{const step=e.target.closest('.family-step');if(step)step.open=true},true);
+ const pages=groups.map(([title,fields],i)=>{
+   const step=document.createElement('section');step.className='case-step full form-grid';step.setAttribute('aria-label',title);
+   if(!i&&scan){scan.classList.add('full');step.append(scan)}
+   for(const key of fields){
+     const field=form.elements.namedItem(key)?.closest('label');
+     if(key==='healthPerson'){
+       const h=document.createElement('h3');h.className='full';h.textContent='الحالة الصحية';step.append(h);
+     }
+     if(field)step.append(field);
+   }
+   if(i===1)step.append(...children);
+   grid.append(step);
+   const tab=btn(num(i+1),()=>show(i),'step-button');
+   tab.title=title;tab.setAttribute('aria-label',title);steps.append(tab);
+   return step;
+ });
+ const review=document.createElement('div');review.className='case-review full';pages[4].append(review);
+ if(docs){docs.classList.add('full');docs.open=true;pages[4].append(docs)}
+ const save=actions.querySelector('[type=submit]');save.textContent='حفظ الأسرة';
+ const previous=btn('السابق',()=>show(index-1)),next=btn('التالي',()=>show(index+1),'btn');
+ const finish=btn('مراجعة وحفظ',()=>show(4),'btn ghost');
+ actions.prepend(previous,finish,next);
+ const error=form.querySelector('.error');
+ actions.prepend(error);
+ let index=0;
+ function preview(){
+   const value=name=>{const field=form.elements.namedItem(name);return field?.selectedOptions?.[0]?.value?field.selectedOptions[0].textContent:field?.value?.trim()};
+   const kids=[...entries.querySelectorAll('[name=childName]')].map(input=>input.value.trim()).filter(Boolean);
+   const values=[[value('name'),value('mobile'),value('whatsapp')],[value('father'),...kids],[value('region'),value('address'),value('house'),value('income')],[value('priority'),value('needs'),value('healthNotes')]];
+   review.replaceChildren(...values.map((items,i)=>{
+     const row=btn('',()=>show(i),'review-line');
+     const head=document.createElement('strong'),sub=document.createElement('span');
+     head.textContent=groups[i][0];sub.textContent=items.filter(Boolean).join(' · ')||'مفيش بيانات مسجّلة';
+     row.append(head,sub);return row;
+   }));
+ }
+ function show(i,scroll=true){
+   if(!pages[i]||save.disabled)return;
+   index=i;form.dataset.step=String(i);label.textContent=num(i+1)+' من ٥ · '+groups[i][0];
+   pages.forEach((p,k)=>{p.hidden=k!==i;steps.children[k].setAttribute('aria-current',k===i?'step':'false');steps.children[k].classList.toggle('past',k<i)});
+   previous.hidden=i===0;save.hidden=i!==4;next.hidden=i===4;finish.hidden=i>=3;
+   if(i===4)preview();
+   if(scroll&&form.contains(document.activeElement)&&document.activeElement.closest('[hidden]'))steps.children[i].focus({preventScroll:true});
+   if(scroll){box.scrollTop=0;form.dispatchEvent(new Event('family-step-change'))}
+ }
+ form.showStep=show;
+ form.revealField=input=>{const i=pages.findIndex(p=>p.contains(input));if(i>=0)show(i);input.focus()};
+ let reporting=false;
+ form.addEventListener('invalid',event=>{
+   if(reporting){event.preventDefault();return}
+   reporting=true;form.revealField(event.target);queueMicrotask(()=>reporting=false);
+ },true);
+ form.addEventListener('click',e=>{if(e.target.closest('[data-action=child-add]')&&index===1)requestAnimationFrame(()=>entries.lastElementChild?.querySelector('[name=childName]')?.focus())});
+ form.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.matches('input:not([type=file])')&&index!==4){e.preventDefault();next.click()}});
+ show(0,false);
 }
 const filterResults={
   'family-search':'#family-list','family-filter':'#family-list','need-filter':'#family-list',
@@ -497,7 +552,7 @@ function navigation(){
    box.setAttribute('aria-labelledby','dialog-title');box.showModal();
  };
  nav.append(more);
- if(current==='volunteers')main.querySelector('.hero')?.insertAdjacentHTML('afterend',dailyWork.day());
+ if(current==='volunteers')main.insertAdjacentHTML('beforeend',dailyWork.day());
  if(detail==='campaign-back'){
    const go=main.querySelector('[data-action="campaign-back"]');
    const bar=document.createElement('div');bar.className='family-toolbar';

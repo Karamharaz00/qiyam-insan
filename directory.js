@@ -74,7 +74,7 @@ export function addListSearch(main,page,detail){
   const rows=[...main.querySelectorAll(selector)];
   if(!rows.length)return;
   const list=rows[0].parentElement;
-  const entries=rows.filter(r=>r.parentElement===list).map(r=>[r,searchKey((r.querySelector('.person-id,.row > div:first-child,.row > div')||r.firstElementChild||r).textContent)]);
+  const entries=rows.filter(r=>r.parentElement===list).map(r=>[r,searchKey((r.querySelector('.person-id,.member-link strong,.row > div:first-child,.row > div')||r.firstElementChild||r).textContent)]);
   const bar=document.createElement('div');
   bar.className='directory-search';
   const field=document.createElement('input');

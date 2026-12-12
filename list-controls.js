@@ -87,9 +87,27 @@ export function compactFilters(main){
    const filterButton=el('button','list-tool');
    const sortButton=el('button','list-tool');
    const chips=el('div','active-filters');
+   const presets=el('div','case-presets');
+   const need=filters.find(c=>c.id==='need-filter'),kit=filters.find(c=>c.id==='trousseau-filter');
+   if(need&&kit){
+     presets.setAttribute('role','group');presets.setAttribute('aria-label','اختيارات سريعة');
+     for(const [name,level,request] of [['الكل','',''],['عاجل','4',''],['يحتاج متابعة','2',''],['شوار بنت','','yes']]){
+       const b=el('button','case-preset',name);
+       b.dataset.level=level;b.dataset.kit=request;
+       b.onclick=()=>{
+         commit(need,level);commit(kit,request);
+         if(!level&&!request)for(const field of filters)commit(field,field.options[0].value);
+       };
+       presets.append(b);
+     }
+   }
    function refresh(){
      chips.replaceChildren();
      const active=filters.filter(changed);
+     for(const b of presets.children){
+       const on=active.length?!!(b.dataset.level||b.dataset.kit)&&need.value===b.dataset.level&&kit.value===b.dataset.kit:!b.dataset.level&&!b.dataset.kit;
+       b.setAttribute('aria-pressed',String(on));
+     }
      filterButton.innerHTML=filterIcon+'تصفية'+(active.length?' ('+active.length.toLocaleString('ar-EG')+')':'');
      sortButton.innerHTML=sortIcon+'ترتيب';
      filterButton.classList.toggle('applied',!!active.length);
@@ -111,7 +129,7 @@ export function compactFilters(main){
      btn.onclick=()=>showSheet(group,btn===sortButton,btn);
      bar.append(btn);
    }
-   bar.after(chips);
+   bar.after(chips);if(presets.childElementCount)bar.after(presets);
    bar.addEventListener("change",refresh);
    refresh();
  }
