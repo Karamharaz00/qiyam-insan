@@ -1566,3 +1566,47 @@ form[data-family-draft] input,form[data-family-draft] select{scroll-margin-block
  #dialog form:not([data-family-draft])>.dialog-actions .btn{min-height:44px}
  #dialog form:not([data-family-draft]) :is(input,textarea,select){scroll-margin-block:85px}
 }
+
+/* Chat and call interaction controls */
+.qi-picker .qi-warning button{display:flex;width:100%;margin-top:10px;background:var(--rose-soft);color:var(--rose-ink)}
+.qi-tile .qi-listen{inset:auto 6px 32%;padding:7px 4px;gap:4px;font-size:13px}
+.qi-tile .qi-listen svg{display:none}
+.qi-stage .qi-controls .qi-retry:not([hidden]){flex-basis:100%;min-height:42px;padding-block:7px}
+.qi-stage .qi-tile footer small{flex-shrink:1;line-height:1.4}
+.qi-output,.mention-results[hidden]{display:none}
+.qi-members{display:grid;gap:10px;overflow:auto;max-height:54dvh}
+.qi-members section{display:flex;flex-wrap:wrap;gap:6px;background:var(--sunken);border-radius:15px;padding:10px}
+.qi-members b{width:100%;font-size:14px;overflow-wrap:anywhere}
+.qi-members button{flex:1 0 auto;border:1px solid var(--line);font-size:13px;padding:7px;background:var(--surface)}
+.qi-members .qi-lock{background:var(--rose-soft);color:var(--rose-ink)}
+.qi-members .qi-allow{background:var(--iris-soft);color:var(--iris-ink)}
+.qi-controls button:disabled{opacity:.65;cursor:not-allowed}
+.qi-tile.locked footer small{color:#ffdc97}
+.mention-results,.who-rows{display:grid;gap:4px;overflow:auto;overscroll-behavior:contain;max-height:32dvh;padding:8px 12px;background:var(--surface)}
+.mention-results{flex:none;max-height:min(170px,27%);border-top:1px solid var(--line);font-size:14px}
+.mention-results button,.who-rows>div{display:flex;align-items:center;gap:9px;padding:9px 10px;text-align:start;min-height:43px;border:0;border-radius:12px;background:var(--sunken);color:var(--ink);font:inherit;overflow-wrap:anywhere}
+.mention-results button{cursor:pointer}
+.mention-results button::before{content:"@";font-weight:700;color:var(--iris-ink)}
+.mention-results button:is(:focus,:hover){background:var(--iris-soft)}
+.who-rows{padding:12px 0;max-height:51dvh}
+.who-rows>div{justify-content:space-between;font-size:14px}
+.who-rows span{font-size:23px}
+.who-reacted .my-reaction{width:100%;background:var(--iris-soft);color:var(--iris-ink)}
+.chat-compose .mention-start{font-size:21px;font-weight:600;color:var(--iris-ink)}
+.chat .direct-reply{cursor:pointer;font:inherit;font-size:12px;font-weight:600;padding:5px 7px;min-height:26px;background:var(--iris-soft);color:var(--iris-ink);border-radius:10px;border:0}
+.chat .meta{float:none;display:flex;justify-content:flex-end;flex-wrap:wrap;margin:4px 0 0;gap:6px;top:0}
+.chat-tag,.tag-note{color:var(--iris-ink);background:var(--iris-soft);border-radius:6px;font-weight:600;padding-inline:3px}
+.chat .tag-note{display:inline-block;background:var(--sun-soft);color:var(--sun-ink);font-size:12px}
+.msg.tagged .bubble{border-inline-start:3px solid #efac48}
+.original-message{overflow-wrap:anywhere}
+@media(max-width:460px){
+ .chat-compose{gap:2px;padding-inline:4px}
+ .chat-compose .c-btn{width:37px;padding:0}
+ .chat-compose .c-field textarea{padding-inline:10px;font-size:16px}
+ .qi-controls:has(.qi-manage){gap:5px}
+ .qi-controls:has(.qi-manage) button{font-size:11px;min-width:0;padding-inline:4px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .mention-results:not([hidden]),.who-rows{animation:tab-enter .16s ease-out}
+ .direct-reply:active{scale:.94}
+}

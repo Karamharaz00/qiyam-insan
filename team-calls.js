@@ -13,7 +13,27 @@ const videoSettings={width:{ideal:640},height:{ideal:360},frameRate:{ideal:20,ma
 const stop=stream=>stream?.getTracks().forEach(t=>t.stop());
 let app,me,recording,call,chooser,incoming,account,busy=false,refreshSeq=0;
 const rooms=new Map(),ignored=new Set();
-const rpc=p=>app.request('/rest/v1/rpc/qiyam_call',{method:'POST',body:{p}});
+const rpc=p=>app.request('/rest/v1/rpc/qiyam_call',{method:'POST',body:{p},keepalive:p.op==='leave',timeoutMs:12000});
+const micSettings={echoCancellation:true,noiseSuppression:true,autoGainControl:true};
+let ringTimer,leaving;
+function stopRing(){clearInterval(ringTimer);ringTimer=null}
+function ring(){
+ stopRing();
+ let count=0;
+ function sound(){
+   if(!incoming||busy||call||chooser?.open||count>=5){stopRing();return}
+   if(document.hidden||recording()||!navigator.userActivation?.hasBeenActive)return;
+   count++;
+   if(count===1)navigator.vibrate?.([130,100,130]);
+   window.dispatchEvent(new Event('qi-ring-tone'));
+ }
+ ringTimer=setInterval(sound,3300);sound();
+}
+function leave(room,sid){
+ const task=rpc({op:'leave',room,sid}).catch(()=>null);
+ leaving=task;
+ return task.finally(()=>{if(leaving===task)leaving=null});
+}
 function action(parent,label,cls,run,icon=''){
  const b=document.createElement('button');b.type='button';b.className=cls;b.setAttribute('aria-label',label);
  b.innerHTML=(icons[icon]||'')+'<span>'+app.clean(label)+'</span>';b.onclick=run;parent.append(b);return b;
@@ -24,7 +44,7 @@ export function callHeader(){
  return '<div class="qi-call-buttons"><button type="button" data-new-call="audio" title="اتصال صوتي" aria-label="اتصال صوتي">'+icons.phone+'</button><button type="button" data-new-call="video" title="مكالمة فيديو" aria-label="مكالمة فيديو">'+icons.video+'</button></div>';
 }
 function exit(){
- account=null;refreshSeq++;chooser?.close();rooms.clear();ignored.clear();incoming?.remove();incoming=null;
+ stopRing();account=null;refreshSeq++;chooser?.close();rooms.clear();ignored.clear();incoming?.remove();incoming=null;
  if(call)finish(call,true);
 }
 export function installCalls(api,identity,isRecording){
@@ -37,15 +57,15 @@ export function installCalls(api,identity,isRecording){
    if(room.ended)rooms.delete(room.id);else rooms.set(room.id,room);
    if(call?.room.id===room.id){
      if(room.ended)finish(call,false,'انتهى الاتصال');
-     else schedule(call,80);
+     else {applyAudio(call,room);schedule(call,80)}
    }
    renderInvites();
  });
  window.addEventListener('qi-chat-exit',exit);
  window.addEventListener('pagehide',()=>{if(call)finish(call,true)});
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCalls()});
- window.addEventListener('online',()=>{if(call)schedule(call,0);refreshCalls()});
- setInterval(()=>{if(me()&&app.viewer()&&!document.hidden&&!call)refreshCalls()},20000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(call){resumeAudio(call);schedule(call,0)}else refreshCalls()}});
+ window.addEventListener('online',()=>{if(call){schedule(call,0);retry(call,false)}else refreshCalls()});
+ setInterval(()=>{if(me()&&app.viewer()&&!document.hidden&&!call&&!busy)refreshCalls()},12000);
 }
 export async function refreshCalls(){
  const user=me();if(!user||!app.viewer()||app.demo)return;
@@ -67,6 +87,7 @@ function renderInvites(){
  const list=[...rooms.values()].filter(r=>!r.ended&&r.host!==me()&&!r.participants[me()]&&!ignored.has(r.id)&&(!r.target||r.target===me()));
  const direct=list.find(r=>r.target===me());
  if(incoming&&(!direct||incoming.dataset.room!==direct.id||call||busy)){incoming.remove();incoming=null}
+ if(!incoming)stopRing();
  if(call||busy)return;
  if(direct&&!incoming){
    const r=direct,card=document.createElement('aside');incoming=card;
@@ -75,10 +96,7 @@ function renderInvites(){
    action(card,'رفض','qi-decline',()=>{ignored.add(r.id);renderInvites();rpc({op:'decline',sid:id(),room:r.id}).catch(()=>app.notify('تعذر إرسال الرفض.'))});
    action(card,'رد','qi-accept',()=>pickCall(r.video,null,r));
    document.body.append(card);
-   if(!document.hidden&&navigator.userActivation?.hasBeenActive){
-     navigator.vibrate?.([130,100,130]);
-     if(!recording())window.dispatchEvent(new Event('qi-ring-tone'));
-   }
+   ring();
  }
  if(!panel)return;
  for(const r of list){
@@ -95,7 +113,7 @@ export async function pickCall(video,person=null,room=null){
  if(app.demo){app.notify('المكالمات متاحة بعد تسجيل الدخول بحساب الفريق.');return}
  if(recording()){app.notify('خلّص تسجيل الرسالة الصوتية الأول.');return}
  if(!window.RTCPeerConnection||!navigator.mediaDevices?.getUserMedia){app.notify('افتح التطبيق في متصفح حديث يدعم المكالمات.');return}
- chooser?.close();
+ stopRing();chooser?.close();
  const d=document.createElement('dialog');chooser=d;d.className='qi-picker';
  d.setAttribute('aria-label','إعداد الاتصال');
  const user=me();
@@ -111,23 +129,52 @@ export async function pickCall(video,person=null,room=null){
  action(modes,'صوت','',()=>mode(false),'phone');
  if(!room||room.video)action(modes,'فيديو','',()=>mode(true),'video');
  mode(video);
- d.onclose=()=>{d.remove();if(chooser===d)chooser=null};
+ d.onclose=()=>{d.remove();if(chooser===d){chooser=null;if(incoming&&!busy)ring()}};
  document.body.append(d);d.showModal();
+ async function previousSession(){
+   const old=(await rpc({op:'list'})).find(r=>r.participants[user]?.sid&&!r.ended);
+   if(!old||!d.open||user!==me())return false;
+   requestAnimationFrame(()=>{if(d.open)error.scrollIntoView({block:'nearest'})});
+   const host=old.host===user&&!old.target;
+   error.textContent=host?'إنت منظّم اجتماع مفتوح. إنهاؤه هيفصل كل المشاركين.':'حسابك في مكالمة تانية أو الاتصال السابق لسه ما اتقفلش.';
+   const btn=action(error,host?'إنهاء الاجتماع السابق':'مغادرة المكالمة السابقة','qi-decline',async()=>{
+     if(user!==me()||busy||call||!d.open)return;
+     if(!confirm(host?'تنهي الاجتماع لكل المشاركين؟':'تخرج من المكالمة السابقة حتى لو شغالة على جهاز تاني؟'))return;
+     btn.disabled=true;
+     const result=await leave(old.id,old.participants[user].sid);
+     if(!d.open||user!==me())return;
+     error.textContent=result?'خرجت من الاتصال السابق. اختار الاتصال من جديد.':'تعذّر الخروج، راجع الإنترنت وحاول تاني.';
+     refreshCalls();
+   });
+   return true;
+ }
  async function start(to){
    if(busy||call||!d.open||user!==me())return;
    busy=true;renderInvites();error.textContent='جاري تجهيز الاتصال…';
    d.querySelectorAll('button:not(.qi-icon)').forEach(b=>b.disabled=true);
    let stream,joined;const sid=id();
    try{
-     stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:video?videoSettings:false});
+     if(leaving)await leaving;
+     if(!d.open||me()!==user)return;
+     if([...rooms.values()].some(r=>r.participants[user])&&await previousSession())return;
+     if(!d.open||me()!==user)return;
+     if(video&&!window.confirm('تشغّل الكاميرا وتشارك صورتك مع المشاركين في المكالمة؟')){mode(false);error.textContent='تم اختيار الصوت فقط.';return}
+     window.dispatchEvent(new Event('qi-prepare-call'));
+     stream=await navigator.mediaDevices.getUserMedia({audio:micSettings,video:video?videoSettings:false});
      if(!d.open||me()!==user||recording())return;
      joined=await rpc(room?{op:'join',room:room.id,sid}:{op:'start',to:to?.id||null,video,sid});
      if(!joined?.id||joined.ended){error.textContent='الاتصال انتهى. جرّب تبدأ مكالمة جديدة.';return}
-     if(!d.open||me()!==user){rpc({op:'leave',room:joined.id,sid}).catch(()=>{});return}
+     if(!d.open||me()!==user){leave(joined.id,sid);return}
      begin(joined,stream,sid,to?.name);
      stream=null;d.close();
    }catch(e){
+     stop(stream);
      if(call?.sid===sid)finish(call,true);
+     if(!d.open||me()!==user)return;
+     if(e.status===400||e.code==='P0001'||e.name==='TimeoutError'||e.name==='AbortError'){
+       if(await previousSession().catch(()=>false))return;
+     }
+     if(e.name==='TimeoutError'||e.name==='AbortError'||e.name==='TypeError'){error.textContent='الاتصال بالخدمة اتأخر. راجع الإنترنت وجرّب تاني.';return}
      error.textContent=e.name==='NotAllowedError'?'الإذن مرفوض. اسمح بالمايك أو الكاميرا من المتصفح.':e.name==='NotFoundError'||e.name==='NotReadableError'?'الجهاز مش متاح، جرّب صوت بس أو راجع المايك.':'تعذر بدء الاتصال. ممكن العضو مشغول أو الاجتماع اكتمل.';
    }finally{stop(stream);busy=false;renderInvites();d.querySelectorAll('button').forEach(b=>b.disabled=false)}
  }
@@ -156,14 +203,139 @@ export async function pickCall(video,person=null,room=null){
 function tile(c,key,name,self=false){
  const node=document.createElement('div');node.className='qi-tile'+(self?' self':'');
  node.innerHTML='<video playsinline autoplay></video><div class="qi-initial">'+app.clean([...name][0]||'ق')+'</div><footer><b>'+app.clean(name)+'</b><small></small></footer>';
- const video=node.querySelector('video');video.muted=self;
+ const video=node.querySelector('video');video.muted=true;
  c.grid.append(node);
  const label=node.querySelector('small');
- const play=()=>video.play().then(()=>node.querySelector('button')?.remove()).catch(()=>{
-   if(!self&&node.isConnected&&!node.querySelector('button'))action(node,'تشغيل الصوت','qi-accept',play);
- });
- const attach=stream=>{video.srcObject=stream;play()};
- return {node,video,label,attach};
+ // Keep playback outside the closable dialog, including during chat and screen changes.
+ const output=self?null:document.createElement('audio');
+ if(output){
+   output.autoplay=true;output.className='qi-output';document.body.append(output);
+ }
+ let pending=false;
+ function play(force=false){
+   if(!output?.srcObject||c!==call||!node.isConnected||pending)return;
+   if(!force&&!output.paused&&output.readyState>=2)return;
+   pending=true;
+   output.play().then(()=>node.querySelector('.qi-listen')?.remove()).catch(()=>{
+     if(c===call&&node.isConnected&&!node.querySelector('.qi-listen'))
+       action(node,'تشغيل الصوت','qi-accept qi-listen',()=>play(true),'phone');
+   }).finally(()=>pending=false);
+ }
+ if(output)output.onplaying=()=>node.querySelector('.qi-listen')?.remove();
+ const attach=stream=>{
+   const track=stream.getAudioTracks()[0];
+   if(output&&track&&output.srcObject?.getAudioTracks()[0]!==track){
+     output.srcObject=new MediaStream([track]);
+     track.onunmute=()=>play();
+     play();
+   }
+   const camera=stream.getVideoTracks()[0];
+   if(camera){video.srcObject=new MediaStream([camera]);video.play().catch(()=>{})}
+   else video.srcObject=null;
+ };
+ function destroy(){
+   if(output){output.onplaying=null;output.pause();output.srcObject=null;output.remove()}
+   video.srcObject=null;node.remove();
+ }
+ return {node,video,label,attach,play,destroy,output};
+}
+function resumeAudio(c){
+ for(const p of c.peers.values()){
+   p.tile.play();
+   if(p.tile.video.srcObject)p.tile.video.play().catch(()=>{});
+ }
+ if(c.self.video.srcObject)c.self.video.play().catch(()=>{});
+}
+function watchMic(c,track){
+ if(!track)return;
+ track.onended=()=>{if(call===c){c.stream.removeTrack(track);status(c)}};
+ track.onmute=track.onunmute=()=>{if(call===c)status(c)};
+}
+function applyAudio(c,room){
+ if(c!==call||(room.version||0)<(c.controlVersion||0))return;
+ c.controlVersion=room.version;
+ c.controls=room.audio_controls||{};
+ const own=c.controls[c.user]||{},track=c.stream.getAudioTracks()[0];
+ const mute=own.locked||own.mark&&own.mark!==c.mark;
+ const changed=c.locked!==!!own.locked||c.mark!==own.mark;
+ c.locked=!!own.locked;c.mark=own.mark;
+ if(mute&&track)track.enabled=false;
+ for(const p of c.peers.values()){
+   const locked=!!c.controls[p.user]?.locked;
+   p.tile.output.muted=locked;
+   p.tile.node.classList.toggle('locked',locked);
+   if(locked)p.tile.label.textContent='كتم الإدارة';
+   else if(p.tile.label.textContent==='كتم الإدارة')p.tile.label.textContent=p.muted?'مكتوم':'';
+ }
+ if(changed)status(c);
+ c.refreshModerator?.();
+}
+function moderation(c){
+ if(app.viewer()?.role!=='admin'||c!==call)return;
+ const box=document.createElement('dialog');box.className='qi-picker qi-moderate';c.moderator=box;
+ box.setAttribute('aria-label','إدارة الميكروفونات');
+ box.innerHTML='<header><strong>إدارة الميكروفونات</strong></header><p class="qi-consent">الكتم العادي يقدر العضو يفكّه. القفل مستمر في المكالمة لحد ما الأدمن يسمح. السماح مش بيفتح المايك تلقائيًا.</p><div class="qi-members"></div><p role="status" class="qi-warning"></p>';
+ action(box.querySelector('header'),'إغلاق','qi-icon',()=>box.close(),'x');
+ const area=box.querySelector('.qi-members'),note=box.querySelector('.qi-warning');
+ let saving=false,drawn;
+ const snapshot=()=>JSON.stringify([...c.peers.values()].map(p=>[p.user,p.sid,!!c.controls[p.user]?.locked]));
+ async function apply(to,mode){
+   if(app.viewer()?.role!=='admin'||c!==call||!box.open)return;
+   if(mode==='lock'&&!to&&!confirm('قفل المايك لكل المشاركين غيرك، بما فيهم الأعضاء الجدد؟'))return;
+   saving=true;
+   for(const b of area.querySelectorAll('button'))b.disabled=true;
+   note.textContent='جاري التنفيذ…';
+   try{
+     const res=await rpc({op:'moderate',mode,to,sid:c.sid,room:c.room.id});
+     if(c!==call||res.ended)return;
+     applyAudio(c,res);schedule(c,0);
+     note.textContent=mode==='release'?'تم السماح بفتح المايك.':mode==='lock'?'تم قفل المايك.':'تم الكتم.';
+   }catch{note.textContent='تعذّر تنفيذ الطلب. راجع الاتصال والصلاحيات.'}
+   finally{saving=false;if(box.open)draw()}
+ }
+ function draw(){
+   drawn=snapshot();
+   area.replaceChildren();
+   function row(to,name){
+     const line=document.createElement('section'),title=document.createElement('b');
+     const locked=c.controls[to]?.locked;
+     title.textContent=name+(locked?' · مقفول':'');line.append(title);
+     if(!locked)action(line,to?'كتم':'كتم الكل','',()=>apply(to,'mute'));
+     if(!locked)action(line,to?'قفل':'قفل الكل','qi-lock',()=>apply(to,'lock'));
+     if(locked||!to)action(line,to?'السماح بالفتح':'السماح للكل','qi-allow',()=>apply(to,'release'));
+     area.append(line);
+   }
+   if(c.peers.size)row(null,'كل المشاركين غيرك');
+   else area.textContent='في انتظار المشاركين';
+   for(const p of c.peers.values())row(p.user,c.room.participants[p.user]?.name||'عضو');
+ }
+ c.refreshModerator=()=>{if(!saving&&box.open&&snapshot()!==drawn)draw()};
+ draw();box.onclose=()=>{box.remove();c.moderator=null;c.refreshModerator=null};document.body.append(box);box.showModal();
+}
+async function toggleMic(c){
+ if(c.locked)return;
+ const mark=c.mark;
+ let track=c.stream.getAudioTracks()[0];
+ if(track?.readyState==='live'&&!track.muted){
+   track.enabled=!track.enabled;status(c);return;
+ }
+ c.mic.disabled=true;
+ let fresh;
+ try{
+   fresh=await navigator.mediaDevices.getUserMedia({audio:micSettings,video:false});
+   if(c!==call||c.locked||mark!==c.mark){stop(fresh);return}
+   const next=fresh.getAudioTracks()[0];
+   if(!next)throw Error();
+   if(track){track.stop();c.stream.removeTrack(track)}
+   c.stream.addTrack(next);watchMic(c,next);
+   for(const p of c.peers.values())if(p.mic)p.mic.replaceTrack(next).catch(()=>{if(c===call)restart(c,p,true)});
+ }catch{
+   stop(fresh);
+   if(c===call)c.self.label.textContent='اسمح للمتصفح بالمايك وجرب تاني';
+ }finally{
+   c.mic.disabled=!!c.locked;
+   if(c===call&&fresh)status(c);
+ }
 }
 function begin(room,stream,sid,name){
  const d=document.createElement('dialog');d.className='qi-stage';d.setAttribute('aria-label','الاتصال الجاري');
@@ -180,39 +352,48 @@ function begin(room,stream,sid,name){
  d.onclose=()=>{if(call===c&&!d.open)compact.hidden=false};
  action(d.querySelector('header'),'تصغير','qi-icon',()=>minimize(c),'down');
  c.self=tile(c,c.user,'أنت',true);c.self.attach(stream);
- const mic=action(bar,'كتم','',()=>{
-   const track=stream.getAudioTracks()[0];if(!track)return;
-   track.enabled=!track.enabled;status(c);
- },'mic');c.mic=mic;
- if(room.video)c.camera=action(bar,'الكاميرا','',()=>toggleCamera(c),'video');
+ c.mic=action(bar,'كتم','',()=>toggleMic(c),'mic');
+ c.camera=action(bar,'الكاميرا','',()=>toggleCamera(c),'video');
  action(bar,room.host===me()?'إنهاء':'مغادرة','qi-end',()=>finish(c,true),'phone');
+ if(app.viewer()?.role==='admin')action(bar,'إدارة الصوت','qi-manage',()=>moderation(c),'team');
+ applyAudio(c,room);
  c.retry=action(bar,'إعادة الاتصال','qi-retry',()=>retry(c),'');c.retry.hidden=true;
  function tick(){
-   const connected=[...c.peers.values()].filter(p=>p.pc.connectionState==='connected');
-   const failed=[...c.peers.values()].some(p=>['failed','disconnected'].includes(p.pc.connectionState));
-   c.retry.hidden=!failed&&!(c.peers.size&&!connected.length&&Date.now()-c.start>15000);
-   if(connected.length&&!c.since)c.since=Date.now();
-   const seconds=Math.floor((Date.now()-(c.since||c.start))/1000);
+   const peers=[...c.peers.values()],now=Date.now();
+   for(const p of peers)checkPeer(c,p,now);
+   const connected=peers.filter(p=>p.ready);
+   const stalled=peers.filter(p=>p.since&&now-p.since>8500);
+   const failed=stalled.some(p=>now-p.since>30000);
+   const blocked=peers.some(p=>p.tile.node.querySelector('.qi-listen'));
+   c.retry.hidden=!stalled.length||blocked;
+   if(connected.length&&!c.since)c.since=now;
+   const seconds=Math.floor((now-(c.since||c.start))/1000);
    const duration=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
-   const msg=Date.now()-c.lastOK>15000?'بنحاول نرجع الاتصال…':failed?'الاتصال ضعيف':connected.length?duration+' · '+(connected.length+1).toLocaleString('ar-EG')+' مشارك':c.peers.size?'جاري توصيل الصوت…':room.target?'في انتظار الرد…':'في انتظار انضمام الفريق…';
+   const msg=now-c.lastOK>15000?'الاتصال بالخدمة ضعيف…':blocked?'اضغط تشغيل الصوت عشان تسمع':failed?'الصوت مش واصل. جرّب شبكة تانية أو أعد الاتصال':stalled.length?'بنحاول نوصّل الصوت تاني…':connected.length?duration+' · '+(connected.length+1).toLocaleString('ar-EG')+' مشارك':c.peers.size?'جاري توصيل الصوت…':room.target?'في انتظار الرد…':'في انتظار انضمام الفريق…';
+   if(room.target&&stalled.length&&now-stalled[0].since>55000){finish(c,true,'تعذّر توصيل الصوت. جرّب شبكة تانية.');return}
    c.time.textContent=msg;mini.querySelector('span').textContent=msg;
-   if(Date.now()-c.lastOK>45000||c.user!==me())finish(c,false,'اتقطع الاتصال');
+   if(Date.now()-c.lastOK>45000||c.user!==me())finish(c,true,'اتقطع الاتصال');
  }
- for(const track of stream.getTracks())track.onended=()=>{if(c===call){stream.removeTrack(track);status(c)}};
+ watchMic(c,stream.getAudioTracks()[0]);
+ for(const track of stream.getVideoTracks())track.onended=()=>{if(c===call){stream.removeTrack(track);status(c)}};
  c.clock=setInterval(tick,1000);tick();status(c);maximize(c);schedule(c,0);
 }
 function minimize(c){if(c===call){c.d.close();c.compact.hidden=false}}
-function maximize(c){c.compact.hidden=true;if(!c.d.open)c.d.showModal()}
+function maximize(c){c.compact.hidden=true;if(!c.d.open)c.d.showModal();resumeAudio(c)}
 function status(c){
- const audio=c.stream.getAudioTracks().some(t=>t.enabled&&t.readyState==='live');
+ const track=c.stream.getAudioTracks()[0],lost=!track||track.readyState!=='live'||track.muted;
+ const audio=!lost&&track.enabled;
  const video=c.stream.getVideoTracks().some(t=>t.readyState==='live');
  c.self.node.classList.toggle('show-camera',video);
- c.self.label.textContent=audio?'':'مكتوم';
+ c.mic.disabled=!!c.locked;
+ c.self.label.textContent=c.locked?'كتم الإدارة':lost?'المايك متوقف':audio?'':'مكتوم';
  c.mic.setAttribute('aria-pressed',String(!audio));
- c.mic.querySelector('span').textContent=audio?'كتم':'فتح المايك';
+ c.mic.querySelector('span').textContent=c.locked?'مقفول':lost?'استعادة المايك':audio?'كتم':'فتح المايك';
+ c.mic.setAttribute('aria-label',c.mic.textContent);
  if(c.camera){
    c.camera.setAttribute('aria-pressed',String(!video));
    c.camera.querySelector('span').textContent=video?'إيقاف الفيديو':'تشغيل الفيديو';
+   c.camera.setAttribute('aria-label',c.camera.textContent);
  }
  for(const p of c.peers.values())if(p.channel?.readyState==='open')p.channel.send(JSON.stringify({audio,video}));
 }
@@ -223,6 +404,7 @@ async function toggleCamera(c){
    if(track){
      track.stop();c.stream.removeTrack(track);track=null;
    }else{
+     if(!window.confirm('تشغّل الكاميرا وتشارك صورتك مع المشاركين في المكالمة؟'))return;
      const media=await navigator.mediaDevices.getUserMedia({video:videoSettings,audio:false});
      if(c!==call){stop(media);return}
      track=media.getVideoTracks()[0];c.stream.addTrack(track);
@@ -234,16 +416,16 @@ async function toggleCamera(c){
  finally{c.camera.disabled=false;status(c)}
 }
 function drop(c,p){
- p.channel?.close();p.pc.close();p.tile.video.srcObject=null;p.tile.node.remove();
+ p.channel?.close();p.pc.close();p.tile.destroy();
  c.peers.delete(p.user);
 }
-function finish(c,leave,reason){
+function finish(c,notifyRoom,reason){
  if(!c||call!==c)return;
  call=null;clearTimeout(c.timer);clearInterval(c.clock);
  stop(c.stream);c.self.video.srcObject=null;
  for(const p of c.peers.values())drop(c,p);
- c.d.close();c.d.remove();c.compact.remove();rooms.delete(c.room.id);
- if(leave&&c.user===me())rpc({op:'leave',room:c.room.id,sid:c.sid}).then(()=>{if(account===c.user)refreshCalls()}).catch(()=>{});
+ c.moderator?.close();c.d.close();c.d.remove();c.compact.remove();rooms.delete(c.room.id);
+ if(notifyRoom&&c.user===me())leave(c.room.id,c.sid).then(()=>{if(account===c.user)refreshCalls()}).catch(()=>{});
  if(reason)app.notify(reason);renderInvites();
 }
 function schedule(c,ms){
@@ -252,7 +434,8 @@ function schedule(c,ms){
  c.timer=setTimeout(()=>sync(c),ms);
 }
 async function sync(c){
- if(call!==c||c.polling)return;
+ if(call!==c)return;
+ if(c.polling){c.again=true;return}
  c.polling=true;
  try{
    const room=await rpc({op:'sync',sid:c.sid,room:c.room.id,ack:c.ack});
@@ -265,6 +448,7 @@ async function sync(c){
    for(const [user,info] of Object.entries(room.participants)){
      if(user!==c.user&&!c.peers.has(user))connect(c,user,info);
    }
+   applyAudio(c,room);
    c.grid.dataset.count=String(c.peers.size+1);
    for(const message of room.mail||[]){
      if(call!==c)break;
@@ -275,8 +459,9 @@ async function sync(c){
  }catch(e){if(e.status===401||e.status===403)finish(c,false,'انتهت الجلسة')}
  finally{
    c.polling=false;
-   const connecting=[...c.peers.values()].some(p=>p.pc.connectionState!=='connected');
-   schedule(c,connecting?950:c.peers.size?6500:2500);
+   if(c.again){c.again=false;schedule(c,50);return}
+   const connecting=[...c.peers.values()].some(p=>!p.ready);
+   schedule(c,connecting?800:c.peers.size?5000:2000);
  }
 }
 function signal(c,p,data){
@@ -289,26 +474,37 @@ function channel(c,p,ch){
  ch.onmessage=event=>{
    try{
      const v=JSON.parse(event.data);
-     p.tile.node.classList.toggle('show-camera',v.video===true&&c.room.video);
-     p.muted=v.audio===false;p.tile.label.textContent=p.muted?'مكتوم':'';
+     p.tile.node.classList.toggle('show-camera',v.video===true);
+     p.muted=v.audio===false;p.tile.label.textContent=c.controls?.[p.user]?.locked?'كتم الإدارة':p.muted?'مكتوم':'';
    }catch{}
  };
 }
 function connect(c,user,info){
- const iceServers=app.config?.iceServers||[{urls:'stun:stun.l.google.com:19302'}];
+ const iceServers=app.config?.iceServers||[{urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302']}];
  const pc=new RTCPeerConnection({iceServers,bundlePolicy:'max-bundle'});
- const p={user,sid:info.sid,pc,tile:tile(c,user,info.name),waiting:[],initiator:c.user<user};
+ const p={user,sid:info.sid,pc,tile:tile(c,user,info.name),waiting:[],initiator:c.user<user,since:Date.now(),tries:0,lastTry:0};
  c.peers.set(user,p);p.tile.label.textContent='جاري الاتصال';
  const remote=new MediaStream();
- pc.ontrack=({track})=>{remote.addTrack(track);p.tile.attach(remote)};
+ pc.ontrack=({track})=>{
+   if(c!==call||p.pc.connectionState==='closed')return;
+   for(const existing of remote.getTracks())if(existing.kind===track.kind)remote.removeTrack(existing);
+   if(track.kind==='audio'){
+     p.receiver=pc.getReceivers().find(r=>r.track===track);
+     p.packets=0;p.received=0;p.checked=0;
+   }
+   remote.addTrack(track);p.tile.attach(remote);
+ };
  pc.onicecandidate=({candidate})=>{if(candidate)signal(c,p,{type:'candidate',candidate:candidate.toJSON()})};
  pc.onconnectionstatechange=()=>{
    if(['disconnected','failed'].includes(pc.connectionState))p.tile.label.textContent='انقطع الاتصال';
-   if(pc.connectionState==='connected'){p.tile.label.textContent=p.muted?'مكتوم':'';status(c)}
+   if(pc.connectionState==='connected'){
+     p.tile.label.textContent=c.controls?.[p.user]?.locked?'كتم الإدارة':p.muted?'مكتوم':'';status(c);p.tile.play();
+   }
+   if(pc.connectionState!=='closed')checkPeer(c,p,Date.now());
  };
  if(p.initiator){
-   pc.addTransceiver(c.stream.getAudioTracks()[0],{direction:'sendrecv',streams:[c.stream]});
-   if(c.room.video)p.camera=pc.addTransceiver(c.stream.getVideoTracks()[0]||'video',{direction:'sendrecv',streams:[c.stream]}).sender;
+   p.mic=pc.addTransceiver(c.stream.getAudioTracks()[0]||'audio',{direction:'sendrecv',streams:[c.stream]}).sender;
+   p.camera=pc.addTransceiver(c.stream.getVideoTracks()[0]||'video',{direction:'sendrecv',streams:[c.stream]}).sender;
    channel(c,p,pc.createDataChannel('controls'));
    offer(c,p).catch(()=>c.retry.hidden=false);
  }else pc.ondatachannel=e=>channel(c,p,e.channel);
@@ -319,29 +515,67 @@ async function offer(c,p){
  await pc.setLocalDescription(await pc.createOffer({iceRestart:true}));
  await signal(c,p,{type:'offer',sdp:pc.localDescription.sdp});
 }
-function retry(c){
- for(const p of c.peers.values()){
-   if(p.pc.connectionState==='connected')continue;
-   if(p.initiator)offer(c,p).catch(()=>{});
-   else signal(c,p,{type:'retry'});
+// Count packets locally, without sampling the audio itself.
+function inspectAudio(p,now){
+ const receiver=p.receiver;
+ if(!receiver?.getStats||p.inspecting||now-(p.checked||0)<2400)return;
+ p.inspecting=true;p.checked=now;
+ receiver.getStats().then(stats=>{
+   if(receiver!==p.receiver||p.pc.connectionState==='closed')return;
+   let packets=0,reported=false;
+   stats.forEach(s=>{if(s.type==='inbound-rtp'&&(s.kind||s.mediaType||'audio')==='audio'&&typeof s.packetsReceived==='number'){reported=true;packets+=s.packetsReceived}});
+   p.noStats=!reported;
+   if(packets>0&&packets!==p.packets)p.received=Date.now();
+   p.packets=packets;
+ }).catch(()=>{p.noStats=true}).finally(()=>p.inspecting=false);
+}
+function checkPeer(c,p,now){
+ if(c!==call||c.peers.get(p.user)!==p)return;
+ const pc=p.pc,track=p.tile.output.srcObject?.getAudioTracks()[0];
+ const linked=pc.connectionState==='connected'||(!pc.connectionState&&['connected','completed'].includes(pc.iceConnectionState));
+ if(linked&&track)inspectAudio(p,now);
+ const flow=p.muted||!p.receiver?.getStats||p.noStats||now-p.received<15000;
+ if(linked&&track?.readyState==='live'&&(p.muted||(!track.muted&&flow))){
+   if(!p.ready||p.tile.label.textContent==='إعادة الاتصال…')p.tile.label.textContent=c.controls?.[p.user]?.locked?'كتم الإدارة':p.muted?'مكتوم':'';
+   if(!p.ready||(!document.hidden&&p.tile.output.paused&&!p.tile.node.querySelector('.qi-listen')))p.tile.play();
+   p.ready=true;p.since=0;p.tries=0;
+   return;
  }
- c.start=Date.now();schedule(c,0);
+ p.ready=false;p.since||=now;
+ if(now-p.since>9000&&p.tries>=2)p.tile.label.textContent='تعذّر توصيل الصوت';
+ if(p.tries<2&&now-p.since>(p.tries?22000:9000))restart(c,p);
+}
+async function restart(c,p,manual=false){
+ if(c!==call||c.peers.get(p.user)!==p||p.sending||Date.now()-p.lastTry<3500)return;
+ if(manual){p.since=Date.now();p.tries=0}
+ p.lastTry=Date.now();p.tries++;p.sending=true;
+ p.tile.label.textContent='إعادة الاتصال…';
+ try{
+   if(p.initiator)await offer(c,p);
+   else await signal(c,p,{type:'retry'});
+ }catch{p.tile.label.textContent='تعذّر الاتصال'}
+ finally{p.sending=false;schedule(c,50)}
+}
+function retry(c,manual=true){
+ resumeAudio(c);
+ for(const p of c.peers.values())if(!p.ready||p.pc.connectionState==='failed')restart(c,p,manual);
+ schedule(c,0);
 }
 async function handle(c,p,data){
  const pc=p.pc;
  if(data.type==='candidate'){
    if(!pc.remoteDescription)p.waiting.push(data.candidate);
-   else await pc.addIceCandidate(data.candidate);return;
+   else await pc.addIceCandidate(data.candidate).catch(()=>{});return;
  }
- if(data.type==='retry'){if(p.initiator)await offer(c,p);return}
+ if(data.type==='retry'){if(p.initiator)await restart(c,p);return}
  if(data.type!==(p.initiator?'answer':'offer'))return;
+ if(data.type==='answer'&&pc.signalingState!=='have-local-offer')return;
  await pc.setRemoteDescription(data);
  if(!p.initiator){
    for(const t of pc.getTransceivers()){
      const video=t.receiver.track.kind==='video';
-     if(video&&!c.room.video){t.direction='inactive';continue}
      t.direction='sendrecv';
-     if(video)p.camera=t.sender;
+     if(video)p.camera=t.sender;else p.mic=t.sender;
      await t.sender.replaceTrack((video?c.stream.getVideoTracks():c.stream.getAudioTracks())[0]||null);
    }
    await pc.setLocalDescription(await pc.createAnswer());
