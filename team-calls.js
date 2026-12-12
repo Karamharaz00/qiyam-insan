@@ -124,7 +124,7 @@ export async function pickCall(video,person=null,room=null){
  const mode=value=>{
    video=value;
    [...modes.children].forEach((el,i)=>el.setAttribute('aria-pressed',String(i===Number(video))));
-   note.textContent=video?'هتشغّل المايك والكاميرا عند بدء المكالمة.':'هتشغّل المايك بس عند بدء المكالمة.';
+   note.textContent=(video?'هتشغّل المايك والكاميرا.':'هتشغّل المايك بس.')+' لو الاتصال المباشر تعذّر، الصوت هيتنقل مشفّر عبر خدمة التطبيق.';
  };
  action(modes,'صوت','',()=>mode(false),'phone');
  if(!room||room.video)action(modes,'فيديو','',()=>mode(true),'video');
@@ -240,6 +240,7 @@ function tile(c,key,name,self=false){
  return {node,video,label,attach,play,destroy,output};
 }
 function resumeAudio(c){
+ c.backup?.resume();
  for(const p of c.peers.values()){
    p.tile.play();
    if(p.tile.video.srcObject)p.tile.video.play().catch(()=>{});
@@ -262,12 +263,13 @@ function applyAudio(c,room){
  if(mute&&track)track.enabled=false;
  for(const p of c.peers.values()){
    const locked=!!c.controls[p.user]?.locked;
-   p.tile.output.muted=locked;
+   p.tile.output.muted=locked||!!p.viaBackup;
    p.tile.node.classList.toggle('locked',locked);
    if(locked)p.tile.label.textContent='كتم الإدارة';
    else if(p.tile.label.textContent==='كتم الإدارة')p.tile.label.textContent=p.muted?'مكتوم':'';
  }
  if(changed)status(c);
+ else c.backup?.enforce();
  c.refreshModerator?.();
 }
 function moderation(c){
@@ -358,18 +360,27 @@ function begin(room,stream,sid,name){
  if(app.viewer()?.role==='admin')action(bar,'إدارة الصوت','qi-manage',()=>moderation(c),'team');
  applyAudio(c,room);
  c.retry=action(bar,'إعادة الاتصال','qi-retry',()=>retry(c),'');c.retry.hidden=true;
+ c.listen=action(bar,'تشغيل الصوت','qi-listen-backup',()=>resumeAudio(c),'phone');
+ c.listen.hidden=true;
  function tick(){
    const peers=[...c.peers.values()],now=Date.now();
    for(const p of peers)checkPeer(c,p,now);
    const connected=peers.filter(p=>p.ready);
    const stalled=peers.filter(p=>p.since&&now-p.since>8500);
    const failed=stalled.some(p=>now-p.since>30000);
-   const blocked=peers.some(p=>p.tile.node.querySelector('.qi-listen'));
-   c.retry.hidden=!stalled.length||blocked;
+   c.listen.hidden=!c.backup?.blocked();
+   const blocked=!c.listen.hidden||peers.some(p=>!p.viaBackup&&p.tile.node.querySelector('.qi-listen'));
+   const fallback=peers.some(p=>p.viaBackup);
+   c.retry.hidden=blocked||(!stalled.length&&!fallback);
+   const retryLabel=stalled.length?'إعادة الاتصال':'إعادة محاولة الاتصال المباشر';
+   if(c.retry.getAttribute('aria-label')!==retryLabel){
+     c.retry.setAttribute('aria-label',retryLabel);
+     c.retry.querySelector('span').textContent=retryLabel;
+   }
    if(connected.length&&!c.since)c.since=now;
    const seconds=Math.floor((now-(c.since||c.start))/1000);
    const duration=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
-   const msg=now-c.lastOK>15000?'الاتصال بالخدمة ضعيف…':blocked?'اضغط تشغيل الصوت عشان تسمع':failed?'الصوت مش واصل. جرّب شبكة تانية أو أعد الاتصال':stalled.length?'بنحاول نوصّل الصوت تاني…':connected.length?duration+' · '+(connected.length+1).toLocaleString('ar-EG')+' مشارك':c.peers.size?'جاري توصيل الصوت…':room.target?'في انتظار الرد…':'في انتظار انضمام الفريق…';
+   const msg=now-c.lastOK>15000?'الاتصال بالخدمة ضعيف…':blocked?'اضغط تشغيل الصوت عشان تسمع':failed?'في صوت مش واصل. خلّي الكل يحدّث التطبيق ويعيد الاتصال':stalled.length?'بنحاول نوصّل الصوت تاني…':connected.length?duration+(fallback?' · صوت احتياطي':'')+' · '+(connected.length===1?'شخصين':(connected.length+1).toLocaleString('ar-EG')+' مشاركين'):c.peers.size?'جاري توصيل الصوت…':room.target?'في انتظار الرد…':'في انتظار انضمام الفريق…';
    if(room.target&&stalled.length&&now-stalled[0].since>55000){finish(c,true,'تعذّر توصيل الصوت. جرّب شبكة تانية.');return}
    c.time.textContent=msg;mini.querySelector('span').textContent=msg;
    if(Date.now()-c.lastOK>45000||c.user!==me())finish(c,true,'اتقطع الاتصال');
@@ -381,6 +392,7 @@ function begin(room,stream,sid,name){
 function minimize(c){if(c===call){c.d.close();c.compact.hidden=false}}
 function maximize(c){c.compact.hidden=true;if(!c.d.open)c.d.showModal();resumeAudio(c)}
 function status(c){
+ c.backup?.update();
  const track=c.stream.getAudioTracks()[0],lost=!track||track.readyState!=='live'||track.muted;
  const audio=!lost&&track.enabled;
  const video=c.stream.getVideoTracks().some(t=>t.readyState==='live');
@@ -404,7 +416,8 @@ async function toggleCamera(c){
    if(track){
      track.stop();c.stream.removeTrack(track);track=null;
    }else{
-     if(!window.confirm('تشغّل الكاميرا وتشارك صورتك مع المشاركين في المكالمة؟'))return;
+     const warning=[...c.peers.values()].some(p=>p.viaBackup)?'اللي متصل بالصوت الاحتياطي ممكن ما يشوفش الفيديو. ':'';
+     if(!window.confirm(warning+'تشغّل الكاميرا وتشارك صورتك مع المشاركين في المكالمة؟'))return;
      const media=await navigator.mediaDevices.getUserMedia({video:videoSettings,audio:false});
      if(c!==call){stop(media);return}
      track=media.getVideoTracks()[0];c.stream.addTrack(track);
@@ -416,13 +429,14 @@ async function toggleCamera(c){
  finally{c.camera.disabled=false;status(c)}
 }
 function drop(c,p){
+ c.backup?.remove(p);
  p.channel?.close();p.pc.close();p.tile.destroy();
  c.peers.delete(p.user);
 }
 function finish(c,notifyRoom,reason){
  if(!c||call!==c)return;
  call=null;clearTimeout(c.timer);clearInterval(c.clock);
- stop(c.stream);c.self.video.srcObject=null;
+ c.backup?.close();stop(c.stream);c.self.video.srcObject=null;
  for(const p of c.peers.values())drop(c,p);
  c.moderator?.close();c.d.close();c.d.remove();c.compact.remove();rooms.delete(c.room.id);
  if(notifyRoom&&c.user===me())leave(c.room.id,c.sid).then(()=>{if(account===c.user)refreshCalls()}).catch(()=>{});
@@ -529,25 +543,48 @@ function inspectAudio(p,now){
    p.packets=packets;
  }).catch(()=>{p.noStats=true}).finally(()=>p.inspecting=false);
 }
+function backup(c,p,key){
+ if(!app.config?.url||!app.config.key||!crypto.subtle)return;
+ if(c.backup){c.backup.open(p,key).catch(()=>{});return}
+ c.loadingAudio??=import('./call-audio.js');
+ c.loadingAudio.then(({backupAudio})=>{
+   if(c!==call||c.peers.get(p.user)!==p)return;
+   c.backup??=backupAudio(app,c,signal);
+   return c.backup.open(p,key);
+ }).catch(()=>{c.loadingAudio=null});
+}
 function checkPeer(c,p,now){
  if(c!==call||c.peers.get(p.user)!==p)return;
  const pc=p.pc,track=p.tile.output.srcObject?.getAudioTracks()[0];
  const linked=pc.connectionState==='connected'||(!pc.connectionState&&['connected','completed'].includes(pc.iceConnectionState));
  if(linked&&track)inspectAudio(p,now);
  const flow=p.muted||!p.receiver?.getStats||p.noStats||now-p.received<15000;
- if(linked&&track?.readyState==='live'&&(p.muted||(!track.muted&&flow))){
-   if(!p.ready||p.tile.label.textContent==='إعادة الاتصال…')p.tile.label.textContent=c.controls?.[p.user]?.locked?'كتم الإدارة':p.muted?'مكتوم':'';
+ p.direct=!!(linked&&track?.readyState==='live'&&(p.muted||(!track.muted&&flow)));
+ const wasBackup=p.viaBackup;
+ p.viaBackup=!!c.backup?.tick(p,now);
+ if(p.direct){
+   if(wasBackup)p.tile.output.muted=!!c.controls?.[p.user]?.locked;
+   if(wasBackup||!p.ready||p.tile.label.textContent==='إعادة الاتصال…')p.tile.label.textContent=c.controls?.[p.user]?.locked?'كتم الإدارة':p.muted?'مكتوم':'';
    if(!p.ready||(!document.hidden&&p.tile.output.paused&&!p.tile.node.querySelector('.qi-listen')))p.tile.play();
    p.ready=true;p.since=0;p.tries=0;
    return;
  }
+ if(p.viaBackup){
+   p.tile.output.muted=true;
+   p.tile.label.textContent=c.controls?.[p.user]?.locked?'كتم الإدارة':p.altMuted?'مكتوم':'صوت احتياطي';
+   p.ready=true;p.since=0;
+   return;
+ }
  p.ready=false;p.since||=now;
+ if(now-p.since>6000&&now-(p.lastBackup||0)>5000&&now-p.since<35000){
+   p.lastBackup=now;backup(c,p);
+ }
  if(now-p.since>9000&&p.tries>=2)p.tile.label.textContent='تعذّر توصيل الصوت';
  if(p.tries<2&&now-p.since>(p.tries?22000:9000))restart(c,p);
 }
 async function restart(c,p,manual=false){
  if(c!==call||c.peers.get(p.user)!==p||p.sending||Date.now()-p.lastTry<3500)return;
- if(manual){p.since=Date.now();p.tries=0}
+ if(manual&&!p.viaBackup){p.since=Date.now();p.tries=0;backup(c,p)}
  p.lastTry=Date.now();p.tries++;p.sending=true;
  p.tile.label.textContent='إعادة الاتصال…';
  try{
@@ -558,7 +595,7 @@ async function restart(c,p,manual=false){
 }
 function retry(c,manual=true){
  resumeAudio(c);
- for(const p of c.peers.values())if(!p.ready||p.pc.connectionState==='failed')restart(c,p,manual);
+ for(const p of c.peers.values())if(!p.ready||p.viaBackup||p.pc.connectionState==='failed')restart(c,p,manual);
  schedule(c,0);
 }
 async function handle(c,p,data){
@@ -566,6 +603,9 @@ async function handle(c,p,data){
  if(data.type==='candidate'){
    if(!pc.remoteDescription)p.waiting.push(data.candidate);
    else await pc.addIceCandidate(data.candidate).catch(()=>{});return;
+ }
+ if(data.type==='retry'&&data.voice===1&&typeof data.key==='string'&&data.key.length===88){
+   backup(c,p,data.key);return;
  }
  if(data.type==='retry'){if(p.initiator)await restart(c,p);return}
  if(data.type!==(p.initiator?'answer':'offer'))return;
