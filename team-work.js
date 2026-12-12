@@ -34,7 +34,7 @@ export function teamWork({records,byId,can,ownEmail,targets,dialog,button,select
   return '<section class="panel day-card" aria-labelledby="day-title"><header class="day-head"><h2 id="day-title">يومي في الفريق</h2>'+(manager?button('+ مهمة','task-add','secondary small'):'')+'</header><div class="day-body'+(goal?'':' no-goal')+'">'+goal+tasks+'</div></section>';
  }
  function ready(campaign,shortageCost){
-  const items=eventStock(campaign).slice().sort((a,b)=>Number(b.missing>0)-Number(a.missing>0));
+  const items=eventStock(campaign);
   let total=0,missingCost=0,withoutPrice=0;
   const rows=items.map(i=>{
     const u=clean(i.unit),qty=n=>num(n)+' '+u;
@@ -51,7 +51,7 @@ export function teamWork({records,byId,can,ownEmail,targets,dialog,button,select
      '<br>شراء الناقص '+clean(shortageCost(i))+'<br>لكل وحدة توزيع '+qty(i.quantity)+
      (i.available?'<br>وارد مسجّل للفعالية '+qty(i.available):'')+'</div></details></th>'+
      '<td class="quantity-value">'+num(i.required)+'</td><td class="quantity-value">'+num(available)+'</td>'+
-     '<td><span class="quantity-status '+(missing?'warn':'good')+'">'+(missing?num(i.missing):'يكفي')+'</span></td></tr>';
+     '<td><span class="quantity-status '+(missing?'warn':'good')+'">'+(missing?num(i.missing):'مكتمل')+'</span></td></tr>';
   }).join('');
   const totals='<div class="campaign-totals">'+qtyBadge(withoutPrice?'تكلفة المطلوب المسعّر':'تكلفة المطلوب',money(total),'lilac')+qtyBadge('شراء الناقص المسعّر',money(missingCost),'sand')+(withoutPrice?'<small>'+num(withoutPrice)+' صنف سعره مش مسجّل</small>':'')+'</div>';
   return panel('منتجات الفعالية',(items.length?totals+'<div class="tools quantity-filters" role="group" aria-label="فلترة أصناف الفعالية">'+input('itemSearch','بحث باسم الصنف','','search')+select('eventStockFilter','الحالة',[['','كل الأصناف'],['yes','الأصناف الناقصة'],['no','الأصناف اللي رصيدها يكفي']],'')+'</div>'+quantityTable(['الصنف','المطلوب','المتاح','الناقص'],rows,'event-products','event-table')+'<p class="subtle quantity-foot">المتاح يعتمد على رصيد المخزن الحالي، والرصيد مشترك بين الفعاليات.</p><p hidden id="event-no-results">مفيش أصناف مطابقة.</p>':'لسه مفيش أصناف في الفعالية.'),(can('warehouse')||can('campaigns'))?'<div class="actions">'+(can('campaigns')&&records('warehouse').length?button('أضف كل أصناف المخزن','import-catalog','small',campaign.id):'')+(can('warehouse')?button('تسجيل وارد بالمخزن','open-products','secondary small'):'')+'</div>':'');

@@ -3,9 +3,11 @@
 // any other section → the home dashboard; only from the dashboard does back leave the app.
 const GUARD = { qiyamGuard: true };
 let leaving = false;
+let armed = false;
 
 function arm() {
   if (!history.state?.qiyamGuard) history.pushState(GUARD, '', location.href);
+  armed = true;
 }
 
 function stepBack() {
@@ -23,8 +25,10 @@ function stepBack() {
   return false;
 }
 
-addEventListener('popstate', () => {
-  if (leaving) return;
+addEventListener('popstate', event => {
+  // Ignore startup, forward navigation and hash changes that did not consume our guard.
+  if (leaving || !armed || event.state?.qiyamGuard) return;
+  armed = false;
   if (stepBack()) { arm(); return; }
   // On the dashboard: the guard entry is already gone, so one more step back leaves the app.
   leaving = true;
@@ -33,6 +37,7 @@ addEventListener('popstate', () => {
 
 // Arm once the app is on screen, and again after every navigation that replaced the history entry.
 const start = () => { if (!leaving) arm(); };
+addEventListener('pageshow',event=>{if(event.persisted){leaving=false;start()}});
 if (document.readyState === 'complete') start(); else addEventListener('load', start);
 document.addEventListener('click', () => { if (!leaving && !history.state?.qiyamGuard) arm(); }, true);
 

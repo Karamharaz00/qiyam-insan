@@ -10,7 +10,7 @@ export function moneyEntries(records, byId, warehouseOnly=false) {
     const person = byId(row.data.volunteer)?.data.name || 'متطوع';
     const {target,fine}=paymentParts(row.data);
     if(warehouseOnly&&!fine)return [];
-    return [{...row,payment:{target:warehouseOnly?0:target,fine},data:{type:'cash',quantity:warehouseOnly?fine:target+fine,date:row.data.date||'',name:person+' · غرامة مدفوعة',notes:row.data.notes||''}}];
+    return [{...row,payment:{target:warehouseOnly?0:target,fine},data:{type:'cash',quantity:warehouseOnly?fine:target+fine,date:row.data.date||'',name:person+' · '+(warehouseOnly||!target?'غرامة مدفوعة':fine?'تارجت وغرامة':'دفعة تارجت'),notes:row.data.notes||''}}];
   });
 }
 export function cashSummary(rows) {
@@ -21,9 +21,9 @@ export function cashSummary(rows) {
     else if(row.payment){target+=Math.round(row.payment.target*100);fine+=Math.round(row.payment.fine*100)}
     else donations+=cents;
   }
-  return {balance:(target+fine+donations-expenses)/100,target:target/100,donations:(donations+fine)/100,fines:fine/100,expenses:expenses/100};
+  return {balance:(target+fine+donations-expenses)/100,target:target/100,donations:donations/100,fines:fine/100,expenses:expenses/100};
 }
 export function moneyStats(rows, stat, money, dashboard=true) {
   const x=cashSummary(rows);
-  return '<div class="stats money-split">'+stat(dashboard?'إجمالي رصيد الفريق':'رصيد التبرعات والمصروفات',money(x.balance))+(dashboard?stat('تارجت محصّل',money(x.target)):'')+stat('التبرعات شاملة الغرامات',money(x.donations))+stat('المصروف',money(x.expenses))+'</div><p class="subtle">من إجمالي التبرعات '+money(x.fines)+' غرامات مدفوعة.</p>';
+  return '<div class="stats money-split">'+stat(dashboard?'إجمالي رصيد الفريق':'الرصيد بدون التارجت',money(x.balance))+(dashboard?stat('تارجت محصّل',money(x.target)):'')+stat('التبرعات',money(x.donations))+stat('الغرامات المدفوعة',money(x.fines))+stat('المصروف',money(x.expenses))+'</div>';
 }

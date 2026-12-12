@@ -864,7 +864,9 @@ dialog.region-quick:not([open]){display:none}
 
 
 .family-attachments{margin-block:14px 18px;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--sunken)}
-.family-attachments h3{margin:0 0 4px}.family-attachments p{margin:0 0 12px}
+.family-attachments summary{cursor:pointer;font-weight:700;color:var(--ink);line-height:1.7}
+.family-attachments[open] summary{margin-bottom:9px}
+.family-attachments:not([open]){margin-block:10px;padding-block:11px}.family-attachments p{margin:0 0 12px}
 .family-document-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .family-document-slot{display:grid;align-content:start;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .family-document-status{font-size:.86rem;overflow-wrap:anywhere;color:var(--ink-soft)}
@@ -1179,4 +1181,50 @@ html.in-chat .shell:has(.assistant-robot-launch)>.main{padding-block-end:0}
  .assistant-robot-avatar{transition:translate .2s,scale .2s}
  .assistant-robot-launch:hover .assistant-robot-avatar{translate:0 -3px}
  .assistant-robot-launch:active .assistant-robot-avatar{scale:.94}
+}
+
+/* Directory controls stay within the available width at phone sizes. */
+.family-toolbar,.family-results,.directory-search{
+ display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-block:12px;
+}
+.family-toolbar .btn{min-height:44px;font-size:.9rem}
+.family-results,.directory-search output{font-size:.84rem;color:var(--muted)}
+.directory-search input{flex:1;min-width:9rem;max-width:23rem;min-height:44px}
+.main :is(.volunteer-line,.person,.row)[hidden]{display:none!important}
+.main[data-section=families] .hero .btn{min-height:44px}
+.main[data-section=families] .hero .btn.archive-action{background:#ffedc3;border-color:#ffedc3;color:#523606}
+.main[data-section=families] .hero .btn.danger{color:#8d1e31;background:#ffebee}
+.main[data-section=families] .hero .btn:is(.archive-action,.danger):hover{filter:brightness(.92)}
+@media(max-width:540px){
+ .main[data-section=families] .hero-cmd:has(.archive-action){width:100%}
+ .main[data-section=families] .hero-cmd .actions:has(.archive-action){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+ .main[data-section=families] .hero-cmd .actions:has(.archive-action) .btn{padding:8px 6px;font-size:.84rem;white-space:normal}
+ .main[data-section=families] .archive-action:last-child{grid-column:1/-1}
+ .family-toolbar .btn{padding-inline:10px;font-size:.82rem}
+}
+.main .stock-table .stock-grip{display:inline-block!important;min-width:36px;min-height:38px;margin-inline-end:5px}
+.fines .dashboard-ledger-dot{background:#afa5e6}
+.dashboard-income-bar{background:linear-gradient(to right,#afa5e6 var(--fines),#efe5c4 var(--fines))}
+.assistant-robot-launch{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;border-radius:15px}
+.assistant-robot-launch.is-dragging{cursor:grabbing;transition:none}
+.assistant-robot-launch.is-dragging .assistant-robot-avatar{scale:1.08;box-shadow:0 8px 20px #0b3a3952}
+.assistant-robot-eye{translate:var(--look,0) 0}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes robot-float{0%,65%,100%{translate:0 0}76%{translate:0 -6px}88%{translate:0 -2px}}
+ @keyframes robot-look{0%,70%,78%,100%{transform:none}74%{transform:scaleY(.12)}}
+ @keyframes robot-signal{0%,65%,100%{box-shadow:0 0 0 2px #ffd38130}80%{box-shadow:0 0 0 5px #ffd38160}}
+ .assistant-robot-launch.was-moved:not(.is-dragging){transition:transform .22s ease-out}
+ .shell .assistant-robot-launch:not(:hover,:focus-visible,.is-dragging) .assistant-robot-avatar{animation:robot-float 5.4s ease-in-out infinite}
+ .assistant-robot-launch:not(:hover,:focus-visible,.is-dragging) .assistant-robot-eye{animation:robot-look 4.6s ease-in-out infinite}
+ .assistant-robot-antenna::before{animation:robot-signal 5.4s ease-in-out infinite}
+}
+
+.main[data-section=families] .jump-links{flex-wrap:nowrap;overflow-x:auto;padding:2px 0 6px;scrollbar-width:thin}
+.main[data-section=families] .jump-links button{white-space:nowrap;min-height:42px;flex:none}
+.main[data-section=families] .panel{scroll-margin-block-start:76px}
+.jump-links button:is(:hover,:focus-visible){background:var(--iris-soft);color:var(--iris-ink);border-color:var(--iris)}
+.family-results .btn{min-height:40px}
+@media(max-width:400px){
+ aside nav{gap:2px;padding-inline:3px}
+ aside nav :is(.dock-item,.dock-more){flex:1 1 0;min-width:0;padding-inline:1px;font-size:clamp(10px,3vw,11px)}
 }

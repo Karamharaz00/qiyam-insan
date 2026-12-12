@@ -37,7 +37,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
   const page=sections[kind];if(!allowed(kind))return ['القسم ده مش متاح لحسابك.'];
   if(kind==='targetDraft')return ['يا فريق، تذكير بدفعة التارجت. كل واحد يقدر يشوف المستهدف والمدفوع والمتبقي من قسم المتطوعين. شكرًا لمشاركتكم.',page];
   if(kind==='donationDraft')return ['يا فريق، اللي حابب يساهم بتبرع يقدر يتواصل مع مسؤول الفلوس لتسجيل المبلغ. شكرًا لكل مساهمة.',page];
-  if(kind==='moneyGuide')return ['دفعة التارجت تقلّل المتبقي على المتطوع. الغرامة المدفوعة تدخل ضمن التبرعات، وتسجيل الغياب وحده لا يغيّر الخزنة. الرصيد هو التارجت المحصّل + التبرعات شاملة الغرامات − المصروفات.',page];
+  if(kind==='moneyGuide')return ['دفعة التارجت تقلّل المتبقي على المتطوع. الغرامة المدفوعة مستقلة عن التبرعات، وتسجيل الغياب وحده لا يغيّر الخزنة. الرصيد هو التارجت المحصّل + التبرعات + الغرامات المدفوعة − المصروفات.',page];
   if(kind==='ranking'){
    if(viewer().role!=='admin'&&!canMoney())return ['ترتيب المدفوعات ظاهر لمسؤول الفلوس والأدمن. تقدر تسألني عن تارجتك.','volunteers'];
    const sorted=targets().slice().sort((a,b)=>b.paid-a.paid);
@@ -146,7 +146,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
     const engine=window.LanguageModel,options={expectedInputs:[{type:'text',languages:['ar']}],expectedOutputs:[{type:'text',languages:['ar']}]};
     const ready=engine&&await engine.availability(options)==='available';
     if(!ready){wait.remove();if(ticket===serial&&box.open&&viewer()?.email===signedIn)show('الرد الحر بالعربي مش متاح على الجهاز ده. أقدر أجاوبك عن أرقام الفريق أو أكتب تذكير بالاجتماع أو التارجت.');return}
-    const session=await engine.create({...options,initialPrompts:[{role:'system',content:'أنت مساعد قيم إنسان. جاوب بالمصري من البيانات الظاهرة فقط. التارجت مستقل والغرامة المدفوعة تبرع. '+context(current)}]});
+    const session=await engine.create({...options,initialPrompts:[{role:'system',content:'أنت مساعد قيم إنسان. جاوب بالمصري من البيانات الظاهرة فقط. التارجت والتبرعات والغرامات المدفوعة بنود مستقلة. '+context(current)}]});
     let result;try{result=await session.prompt(thread.slice(-8).map(t=>(t.role==='user'?'المستخدم: ':'المساعد: ')+t.content).join('\n'))}finally{session.destroy()}
     wait.remove();if(ticket===serial&&box.open&&viewer()?.email===signedIn)show(result);
    }catch{wait.remove();if(ticket===serial&&log.isConnected&&box.open)show('تعذّر الرد الحر على الجهاز. جرّب سؤال من اختيارات الفريق.')}

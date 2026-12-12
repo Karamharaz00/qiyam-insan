@@ -1,4 +1,5 @@
 // أدوات سريعة: «محتاج انتباهك» في الرئيسية + تحديد مناطق الأسر بسرعة.
+import {compareNames} from './directory.js';
 const app=()=>window.qiyamApp;
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const num=n=>new Intl.NumberFormat('ar-EG').format(n);
@@ -35,7 +36,7 @@ function attention(){
 }
 
 function regionDialog(){
- const a=app(),list=noRegion(),regions=a.records('region').map(r=>[r.id,regionLabel(r.id)]).sort((x,y)=>x[1].localeCompare(y[1],'ar'));
+ const a=app(),list=noRegion(),regions=a.records('region').map(r=>[r.id,regionLabel(r.id)]).sort((x,y)=>compareNames(x[1],y[1]));
  if(!regions.length){a.notify('ضيف المناطق الأول من «الأسر ← المناطق».');return}
  const d=document.createElement('dialog');d.className='region-quick';
  const opts='<option value="">اختار المنطقة</option>'+regions.map(([id,n])=>'<option value="'+esc(id)+'">'+esc(n)+'</option>').join('');

@@ -1,3 +1,5 @@
+import {compareNames,searchKey as norm,addListSearch,byName} from './directory.js';
+import {mountRobot} from './robot.js';
 import {cashSummary} from './ledger.js';
 import {bindIntake} from './stock-intake.js';
 import {quantityTable} from './team-work.js';
@@ -10,8 +12,8 @@ function stockCards(){
     const target=Number(d.target)||0,missing=Math.max(0,Math.round((target-amount)*1000)/1000);
     const details=clean(stockCaption(d))+(target?'<br>المستهدف '+num(target)+' '+unit+(missing?' · ناقص '+num(missing):''):'')+
       (hasPrice(d)?'<br>قيمة الموجود '+moneyValue(Number(d.unitPrice)*amount):'');
-    return '<tr data-stock="'+id+'"><th scope="row"><strong>'+clean(d.name)+'</strong><small>'+unit+'</small>'+
-      '<details class="quantity-more"><summary>التفاصيل</summary><div>'+details+(editStock()?'<div class="quantity-actions">'+button('تعديل','warehouse-edit','secondary small',row.id)+deleteButton(row.id)+'</div>':'')+'</div></details></th>'+
+    return '<tr data-stock="'+id+'"><th scope="row">'+(stockSort==='manual'?'<button type="button" class="grip stock-grip" aria-label="تحريك الصنف بالسحب أو بالأسهم">↕</button>':'')+'<strong>'+clean(d.name)+'</strong><small>'+unit+'</small>'+
+      '<details class="quantity-more"><summary>'+(editStock()?'تفاصيل وتعديل':'التفاصيل')+'</summary><div>'+details+(editStock()?'<div class="quantity-actions">'+button('تعديل','warehouse-edit','secondary small',row.id)+deleteButton(row.id)+'</div>':'')+'</div></details></th>'+
       '<td class="quantity-value">'+(editStock()?'<button type="button" class="quantity-edit" data-action="stock-count-edit" data-key="'+id+'" aria-label="تعديل كمية '+clean(d.name)+'">'+num(amount)+'</button>':num(amount))+'</td>'+
       '<td><span class="quantity-status '+(amount?'good':d.everAvailable?'warn':'muted')+'">'+state+'</span></td>'+
       '<td class="quantity-value">'+(hasPrice(d)?moneyValue(d.unitPrice):'—')+'</td></tr>';
@@ -69,41 +71,42 @@ function shortageCost(item){
 }
 const hasPrice=d=>d.unitPrice!==''&&d.unitPrice!=null;
 const stockState=d=>stockQuantity(d)>0?'متوفر':d.everAvailable?'نفد':'غير متوفر';
-let stockSort='need', stockFilter='', stockQuery='';
+let stockSort='name', stockFilter='', stockQuery='';
 const orderKey=()=>'qiyam-stock-order:'+getViewer().email;
-const norm=s=>String(s??'').toLowerCase().normalize('NFKD').replace(/[\u064b-\u065f\u0670]/g,'').trim();
 function orderedProducts(){
   let saved=[];
-  try{saved=JSON.parse(localStorage.getItem(orderKey())||'[]')}catch{}
-  const ranks=new Map(saved.map((id,i)=>[id,i]));
+  if(stockSort==='manual')try{saved=JSON.parse(localStorage.getItem(orderKey())||'[]')}catch{}
+  const ranks=new Map((Array.isArray(saved)?saved:[]).map((id,i)=>[id,i]));
   return records('warehouse').map(r=>r.data.displayStock?{...r,data:r.data.displayStock}:r).sort((a,b)=>(ranks.get(a.id)??Infinity)-(ranks.get(b.id)??Infinity));
 }
 function stockList(){
-  const list=orderedProducts().filter(({data})=>(!stockFilter||stockFilter===stockState(data))&&norm(data.name).includes(norm(stockQuery)));
-  if(stockSort==='need'){const lvl=d=>{const q=stockQuantity(d);if(!q)return 0;const t=Number(d.target)||0;return t&&q<t?1:2};list.sort((a,b)=>lvl(a.data)-lvl(b.data)||a.data.name.localeCompare(b.data.name,'ar'))}
-  if(stockSort==='name')list.sort((a,b)=>a.data.name.localeCompare(b.data.name,'ar'));
+  const query=norm(stockQuery);
+  const list=orderedProducts().filter(({data})=>(!stockFilter||stockFilter===stockState(data))&&norm(data.name).includes(query));
+  if(stockSort==='need'){const lvl=d=>{const q=stockQuantity(d);if(!q)return 0;const t=Number(d.target)||0;return t&&q<t?1:2};list.sort((a,b)=>lvl(a.data)-lvl(b.data)||byName(a,b))}
   if(['low','high'].includes(stockSort))list.sort((a,b)=>Number(hasPrice(b.data))-Number(hasPrice(a.data))||(Number(a.data.unitPrice)-Number(b.data.unitPrice))*(stockSort==='low'?1:-1));
   return list;
 }
 function warehouseProducts(){
   return (editStock()?panel('إضافة وارد سريع','<form id="quick-intake"><label>اكتب الكمية والصنف<input name="sentence" required maxlength="120" placeholder="جالنا ٣٠٠ رز" autocomplete="off"></label><button type="submit" class="btn">أضف للمخزن</button><output aria-live="polite"></output></form>'):'' )+panel('أصناف المخزن','<div class="tools stock-tools quantity-filters" role="group" aria-label="فلترة المخزن">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
     select('stockFilter','الحالة',[['','كل الحالات'],...['متوفر','نفد','غير متوفر'].map(s=>[s,s])],stockFilter)+
-    select('stockSort','ترتيب حسب',[['need','الناقص الأول'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['name','الاسم']],stockSort)+'</div><div id="stock-list">'+stockCards()+'</div>',editStock()?button('+ إضافة صنف','warehouse-edit'):'');
+    select('stockSort','ترتيب حسب',[['name','الاسم أ – ي'],['need','الناقص الأول'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['manual','ترتيبي بالسحب']],stockSort)+'</div><div id="stock-list">'+stockCards()+'</div>',editStock()?button('+ إضافة صنف','warehouse-edit'):'');
 }
 function moveHandle(person=false){
  if(!person||!manualPeople())return '';
  return '<button type="button" class="grip person-grip" aria-label="تحريك المتطوع، اسحب أو استخدم سهم أعلى وأسفل" title="اسحب للترتيب">↕</button>';
 }
-function manualPeople(){return localStorage.getItem(peopleKey()+':mode')==='manual'}
-function personSortControl(){return select('personSort','ترتيب المتطوعين',[['auto','تلقائي'],['manual','ترتيبي بالسحب']],manualPeople()?'manual':'auto')}
-function changePersonSort(mode){localStorage.setItem(peopleKey()+':mode',mode==='manual'?'manual':'auto')}
-
+function peopleMode(){return localStorage.getItem(peopleKey()+':mode')||'auto'}
+function manualPeople(){return peopleMode()==='manual'}
+function personSortControl(){return select('personSort','ترتيب المتطوعين',[['auto','الاسم أ – ي'],['paid','الأعلى دفعًا في التارجت'],['manual','ترتيبي بالسحب']],peopleMode())}
+function changePersonSort(mode){localStorage.setItem(peopleKey()+':mode',mode)}
+function orderTargets(rows){return peopleMode()==='paid'?[...rows].sort((a,b)=>b.paid-a.paid||byName(a,b)):orderedPeople(rows,r=>r.volunteer)}
 function peopleKey(){return 'qiyam-volunteers-order:'+getViewer().email}
 function orderedPeople(rows,id){
  let saved=[];try{saved=JSON.parse(localStorage.getItem(peopleKey())||'[]')}catch{}
- const rank=new Map((manualPeople()?saved:[]).map((key,i)=>[key,i]));
+ if(!manualPeople())return [...rows].sort(byName);
+ const rank=new Map((Array.isArray(saved)?saved:[]).map((key,i)=>[key,i]));
  const nm=r=>String(r?.data?.name??r?.name??'');
- return [...rows].sort((a,b)=>(rank.get(id(a))??Infinity)-(rank.get(id(b))??Infinity)||nm(a).localeCompare(nm(b),'ar'));
+ return [...rows].sort((a,b)=>(rank.get(id(a))??Infinity)-(rank.get(id(b))??Infinity)||compareNames(nm(a),nm(b)));
 }
 function moveProduct(source,dest){
   if(!source||!dest||source===dest||source.parentNode!==dest.parentNode)return;
@@ -156,15 +159,15 @@ function dashboardArt(name){
 function teamFinances(){
   if(!canMoney())return '';
   const money=cashSummary(moneyRows());
-  const totalCollected=money.target+money.donations;
+  const totalCollected=money.target+money.donations+money.fines;
+  const fineShare=totalCollected>0?100*money.fines/totalCollected:0;
   const targetShare=totalCollected>0?Math.min(100,Math.max(0,100*money.target/totalCollected)):0;
   return '<section class="panel finance-overview dashboard-balance" aria-label="فلوس الفريق">'+
    '<header class="dashboard-art-card"><div class="dashboard-card-copy"><h2>فلوس الفريق</h2><span>الرصيد المتاح</span><strong>'+moneyValue(money.balance)+'</strong></div>'+dashboardArt('fund')+'</header>'+
    '<div class="dashboard-ledger"><dl class="dashboard-breakdown">'+
-   [['target','التارجيت المحصّل',money.target],['gifts','التبرعات',money.donations],['spend','المصروفات',money.expenses]].map(([kind,label,value])=>
+   [['target','التارجيت المحصّل',money.target],['gifts','التبرعات',money.donations],['fines','الغرامات المدفوعة',money.fines],['spend','المصروفات',money.expenses]].map(([kind,label,value])=>
     '<div class="dashboard-ledger-row '+kind+'"><dt><span class="dashboard-ledger-dot" aria-hidden="true"></span>'+label+'</dt><dd>'+moneyValue(value)+'</dd></div>').join('')+
-   '</dl>'+(totalCollected>0?'<div class="dashboard-income-bar" aria-hidden="true"><span style="--target:'+targetShare+'%"></span></div>':'')+
-   (money.fines?'<small>التبرعات تشمل '+moneyValue(money.fines)+' غرامات مدفوعة</small>':'')+
+   '</dl>'+(totalCollected>0?'<div class="dashboard-income-bar" style="--fines:'+fineShare+'%" aria-hidden="true"><span style="--target:'+targetShare+'%"></span></div>':'')+
    '</div></section>';
 }
 function personalTarget(summary){
@@ -346,7 +349,7 @@ function organizeFamily(form){
  ['الحالة الصحية',['healthPerson','healthNotes']]];
  const tail=document.createDocumentFragment();
  for(const [title,fields] of groups){
-   const section=document.createElement('details');section.className='family-step full';section.open=!tail.childElementCount;
+   const section=document.createElement('details');section.className='family-step full';section.open=fields.includes('name');
    const heading=document.createElement('summary');heading.className='form-heading';heading.textContent=title;
    const content=document.createElement('div');content.className='form-grid';section.append(heading,content);tail.append(section);
    for(const field of fields){const label=form.elements[field]?.closest('label');if(label)content.append(label)}
@@ -429,8 +432,9 @@ function navigation(){
  ask.title='اسأل قيم';
  ask.setAttribute('aria-controls','dialog');
  ask.innerHTML='<span class="assistant-robot-avatar" aria-hidden="true"><span class="assistant-robot-antenna"></span><span class="assistant-robot-face"><span class="assistant-robot-eye"></span><span class="assistant-robot-eye"></span></span></span>';
- ask.addEventListener('click',()=>openAssistant(current));
  main.parentElement.append(ask);
+ mountRobot(ask,()=>openAssistant(current));
+ addListSearch(main,current,detail);
  if(tools){tools.insertAdjacentHTML('afterbegin',"<button type=\"button\" data-theme-switch aria-label=\"الوضع الداكن\" title=\"تبديل المظهر\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"><path class=\"moon\" d=\"M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z\"/><g class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></g></svg></button>");tools.firstElementChild.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'))}
  if(tools){
    const menu=document.createElement('details');menu.className='team-tools';
@@ -461,14 +465,19 @@ function navigation(){
    box.setAttribute('aria-labelledby','dialog-title');box.showModal();
  };
  nav.append(more);
- if(current==='volunteers'){
-   main.querySelector('.hero')?.insertAdjacentHTML('afterend',dailyWork.day());
+ if(current==='volunteers')main.querySelector('.hero')?.insertAdjacentHTML('afterend',dailyWork.day());
+ if(current==='volunteers'||detail==='family-back'){
+   if(detail==='family-back'){
+     const docs=main.querySelector('#docs-panel');
+     const data=docs?.nextElementSibling;
+     if(data?.querySelector('.details'))docs.before(data);
+   }
    const panels=[...main.querySelectorAll(':scope > .panel')];
-   if(panels.length>1){const jump=document.createElement('div');jump.className='jump-links';
+   if(panels.length>1){const jump=document.createElement('div');jump.className='jump-links';jump.setAttribute('role','group');jump.setAttribute('aria-label','انتقل إلى قسم');
      for(const panel of panels){const title=panel.querySelector('h2');if(!title)continue;const link=document.createElement('button');link.type='button';link.textContent=title.textContent;link.onclick=()=>panel.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth',block:'start'});jump.append(link)}
      panels[0].before(jump);
    }
  }
 }
-return {manualPeople,personSortControl,changePersonSort,orderedPeople,navigation,dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
+return {orderTargets,manualPeople,personSortControl,changePersonSort,orderedPeople,navigation,dashboard,warehouseProducts,warehouseForm,syncWarehouse,shortageCost,organizeFamily,moveHandle,findStock:name=>{stockQuery=name;stockFilter=''}};
 }
