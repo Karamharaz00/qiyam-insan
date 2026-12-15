@@ -212,7 +212,7 @@ function upcomingMeeting(meeting){
     '</div>'+dashboardArt('meeting')+'</section>';
 }
 const sectionArt={
- warehouse:'warehouse',families:'families',campaigns:'campaigns',donors:'donors',
+ warehouse:'warehouse',families:'families',monthly:'families',campaigns:'campaigns',donors:'donors',
  volunteers:'volunteers',chat:'chat',updates:'updates',access:'access',activity:'activity'
 };
 function sectionCarousel(pages){
