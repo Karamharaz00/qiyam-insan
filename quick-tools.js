@@ -20,7 +20,7 @@ function attention(){
   const miss=noRegion();
   if(miss.length)items.push(['region','📍',countWord(miss.length,'أسرة من غير منطقة','أسرتين من غير منطقة','أسر من غير منطقة','أسرة من غير منطقة'),'حددها في دقيقة عشان الفلترة والتوزيع','regions']);
   const old=daysAgo(60),recent=new Set(a.records('followup').filter(x=>(x.data.date||'')>=old).map(x=>x.data.family));
-  const stale=a.records('family').filter(f=>!f.data.archived&&!recent.has(f.id));
+  const stale=a.records('family').filter(f=>!f.data.archived&&!recent.has(f.id)&&!(String(f.data.visit||'')>=old));
   if(stale.length)items.push(['stale','📝',countWord(stale.length,'أسرة','أسرتين','أسر','أسرة')+' من غير متابعة','مفيش تحديث لحالها من شهرين','nav:families']);
  }
  if(a.canProducts&&a.canProducts()){
@@ -57,8 +57,8 @@ function afterRender(page){
  const main=document.querySelector('main.main');if(!main||!app())return;
  if(page==='home'){const day=main.querySelector('.dashboard-overview');if(day&&!main.querySelector('.attention'))day.insertAdjacentHTML('afterend',attention())}
  if(page==='families'&&app().canFamilies&&app().canFamilies()&&!main.querySelector('.region-nudge')){
-  const miss=noRegion().length,stats=main.querySelector('.stats');
-  if(miss&&stats)stats.insertAdjacentHTML('afterend','<button type="button" class="region-nudge" data-att="regions"><span aria-hidden="true">📍</span><span><strong>'+esc(countWord(miss,'أسرة من غير منطقة','أسرتين من غير منطقة','أسر من غير منطقة','أسرة من غير منطقة'))+'</strong><small>اضغط هنا وحددهم كلهم من شاشة واحدة</small></span></button>');
+  const miss=noRegion().length,stats=main.querySelector('.db-sheet')||main.querySelector('.stats');
+  if(miss&&stats)stats.insertAdjacentHTML(stats.matches('.db-sheet')?'afterbegin':'afterend','<button type="button" class="region-nudge" data-att="regions"><span aria-hidden="true">📍</span><span><strong>'+esc(countWord(miss,'أسرة من غير منطقة','أسرتين من غير منطقة','أسر من غير منطقة','أسرة من غير منطقة'))+'</strong><small>اضغط هنا وحددهم كلهم من شاشة واحدة</small></span></button>');
  }
 }
 document.addEventListener('click',async e=>{
@@ -66,5 +66,6 @@ document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-att]');if(!b)return;const go=b.dataset.att;
  if(go==='regions'){regionDialog();return}
  if(go.startsWith('nav:'))document.querySelector('aside nav [data-key="'+go.slice(4)+'"]')?.click();
+ if(go==='nav:families'&&b.classList.contains('stale')){const sort=document.querySelector('#family-sort');if(sort){sort.value='visit';sort.dispatchEvent(new Event('change',{bubbles:true}))}}
 });
 window.qiyamAfterRender=afterRender;
