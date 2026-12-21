@@ -1,4 +1,4 @@
-const simplify=s=>String(s||'').toLowerCase().replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[\u064b-\u065fـ]/g,'').trim().replace(/\s+/g,' ');
+const simplify=s=>String(s||'').toLowerCase().replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[ً-ٟـ]/g,'').trim().replace(/\s+/g,' ');
 const measure={كيلو:'كجم',كيلوجرام:'كجم',كيلوغرام:'كجم',كجم:'كجم',جرام:'جرام',جم:'جرام',لتر:'لتر',كرتونه:'كرتونة',كرتون:'كرتونة',كراتين:'كرتونة',كيس:'كيس',اكياس:'كيس',قطعه:'قطعة',قطع:'قطعة',عبوه:'عبوة',عبوات:'عبوة',علبه:'علبة',علب:'علبة',زجاجه:'زجاجة',زجاجات:'زجاجة'};
 export function parseIntake(value){
  let s=String(value||'').trim().replace(/\s+/g,' ').replace(/[٠-٩]/g,ch=>'٠١٢٣٤٥٦٧٨٩'.indexOf(ch)).replace(/[۰-۹]/g,ch=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(ch)).replace(/٫/g,'.').replace(/٬/g,'');
@@ -23,7 +23,7 @@ export function incrementStock(row,entry,stockQty,stockUnit){
  else if(chosen==='جرام'&&base==='كجم')delta=entry.amount/1000/per;else if(chosen==='كجم'&&base==='جرام')delta=entry.amount*1000/per;
  else throw Error('وحدة الصنف '+d.packUnit+'؛ راجع الوحدة قبل الإضافة.');
  const next=Number(d.quantity)+delta,rounded=Math.round(next*1000)/1000;
- if(Math.abs(next-rounded)>1e-7||!Number.isFinite(next)||next>1e7||(d.packUnit==='كرتونة'&&!Number.isInteger(rounded)))throw Error('الكمية المدخلة لا تناسب وحدة التخزين. راجع حجم العبوة والكمية.');
+ if(Math.abs(next-rounded)>1e-7||!Number.isFinite(next)||next>1e7||(['كرتونة','عبوة','زجاجة','قطعة','علبة','كيس'].includes(d.packUnit)&&!Number.isInteger(rounded)))throw Error('الكمية المدخلة لا تناسب وحدة التخزين. راجع حجم العبوة والكمية.');
  const display={...d,quantity:rounded,everAvailable:true};if(!raw.displayStock)return display;
  const rate=base===stockUnit(raw)?1:display.unitRates?.[stockUnit(raw)];if(!(rate>0))throw Error('راجع تحويل وحدة الصنف.');
  return {...raw,displayStock:display,quantity:stockQty(display)*rate,everAvailable:true};
@@ -45,16 +45,26 @@ export function bindIntake(form,{rows,save,refresh,create,qty,unit,notify}){
  }catch(err){render(err.message)}};
 }
 const categoryLabels={warehouse:'المخزن',family:'أسرة',members:'صلاحيات عضو',volunteer:'متطوع',campaign:'فعالية',document:'مستند',attendance:'حضور',attendance_day:'يوم تجمع',update:'تحديث أو مهمة',region:'منطقة',receipt:'وارد',cash_movement:'حركة مالية',target_payment:'دفعة تارجت',donor:'متبرع',aid:'مساعدة',medical:'صحة',setting:'إعداد',followup:'متابعة'};
-const fieldLabels={quantity:'الكمية',unitPrice:'سعر الوحدة',email:'الإيميل',name:'الاسم',items:'الأصناف',amount:'المبلغ',status:'الحالة',notes:'الملاحظات',target:'المستهدف',pledgeTarget:'التارجت الشخصي',perms:'الصلاحيات',active:'نشط',role:'الدور',days:'الأيام',recipient:'المسؤول',due:'موعد التسليم',state:'حالة المهمة',date:'التاريخ',packUnit:'وحدة التخزين'};
-export async function loadActivity(holder,request,admin,clean,demo){
+const fieldLabels={issues:'صرف أو إرجاع',portion:'الحصة',basis:'طريقة الحساب',persons:'الأفراد',recipients:'عدد المستفيدين',displayStock:'بيانات التخزين',quantity:'الكمية',unitPrice:'سعر الوحدة',email:'الإيميل',name:'الاسم',items:'الأصناف',amount:'المبلغ',status:'الحالة',notes:'الملاحظات',target:'المستهدف',pledgeTarget:'التارجت الشخصي',perms:'الصلاحيات',active:'نشط',role:'الدور',days:'الأيام',recipient:'المسؤول',due:'موعد التسليم',state:'حالة المهمة',date:'التاريخ',packUnit:'وحدة التخزين'};
+export function actorName(actor,volunteers,members){
+ const norm=v=>String(v||'').trim().toLowerCase(),who=norm(actor);
+ if(['خدمة النظام','system','service_role'].includes(who))return 'خدمة النظام';
+ if(!who)return 'الاسم غير مسجل';
+ const profiles=[...(volunteers||[]),...(Array.isArray(members)?members:[])].map(r=>r.data||r);
+ const p=profiles.find(v=>[v.email,v.id,v.user_id].some(x=>norm(x)===who)&&(v.name||v.full_name||v.display_name));
+ const tag=String(p?.name||p?.full_name||p?.display_name||'').trim();
+ if(tag&&!tag.includes('@'))return tag;
+ return !who.includes('@')&&!/^[a-f0-9-]{30,}$/i.test(who)?actor:'اسم غير مربوط بالحساب';
+}
+export async function loadActivity(holder,request,admin,clean,demo,volunteers=[],demoLog=[],members=[]){
  if(!holder||!admin())return;
- if(demo){holder.textContent='سجل النشاط متاح على حساب الأدمن في النسخة المتصلة.';return}
+
  const list=document.createElement('div'),more=document.createElement('button');holder.replaceChildren(list,more);more.className='btn secondary small';let cursor;
  async function load(){if(!admin()||!holder.isConnected)return;more.disabled=true;more.textContent='جاري التحميل…';
- try{const data=await request('/rest/v1/team_activity?select=seq,occurred_at,actor,action,category,subject,fields,quantity_before,quantity_after&order=seq.desc&limit=40'+(cursor?'&seq=lt.'+cursor:''));
+ try{const data=demo?demoLog.filter(d=>!cursor||d.seq<cursor).slice(0,40):await request('/rest/v1/team_activity?select=seq,occurred_at,actor,action,category,subject,fields,quantity_before,quantity_after&order=seq.desc&limit=40'+(cursor?'&seq=lt.'+cursor:''));
  if(!admin()||!holder.isConnected)return;
- for(const x of data){const article=document.createElement('article');article.className='product-strip';const when=new Date(x.occurred_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}),change=x.action==='UPDATE'&&x.quantity_before!=null&&x.quantity_after!=null&&x.quantity_before!==x.quantity_after?' · الكمية من '+x.quantity_before+' إلى '+x.quantity_after:'';
- article.innerHTML='<div><strong>'+clean(({INSERT:'إضافة',UPDATE:'تعديل',DELETE:'حذف'})[x.action])+' · '+clean(categoryLabels[x.category]||x.category)+'</strong><br>'+clean(x.subject)+'</div><div>'+clean(x.actor)+' · '+clean(when)+'<br>'+clean((x.action==='UPDATE'?x.fields.map(k=>fieldLabels[k]||k).join('، '):'')+change)+'</div>';list.append(article)}
+ for(const x of data){const article=document.createElement('article');article.className='product-strip log-row';const actor=actorName(x.actor,volunteers,members);const when=new Date(x.occurred_at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'}),change=x.action==='UPDATE'&&x.quantity_before!=null&&x.quantity_after!=null&&x.quantity_before!==x.quantity_after?' · الكمية من '+x.quantity_before+' إلى '+x.quantity_after:'';
+ article.innerHTML='<div><b class="actor-name">'+clean(actor)+'</b><strong>'+clean(({INSERT:'إضافة',UPDATE:'تعديل',DELETE:'حذف'})[x.action])+' · '+clean(categoryLabels[x.category]||x.category)+'</strong><br>'+clean(x.subject)+'</div><div>'+clean(when)+'<br>'+clean((x.action==='UPDATE'?(x.fields||[]).map(k=>fieldLabels[k]||k).join('، '):'')+change)+'</div>';list.append(article)}
  cursor=data.at(-1)?.seq||cursor;more.hidden=data.length<40;if(!cursor)list.textContent='مفيش تغييرات مسجلة لسه.';more.textContent='عرض الأقدم';
  }catch{more.textContent='إعادة تحميل السجل'}finally{more.disabled=false}}
  more.onclick=load;await load();

@@ -87,12 +87,15 @@ function convertDates(root) {
 
 // Drafts.
 const draftKey = form => {
+  if(form.dataset.noDraft)return '';
+  if(form.dataset.draftScope)return 'qiyam-draft:'+form.dataset.draftScope;
   const title = form.querySelector('#dialog-title')?.textContent?.trim() || '';
   const id = form.querySelector('[data-action=record-delete]')?.dataset.key || 'new';
   return form.dataset.familyDraft ? 'qiyam-draft:family:'+form.dataset.familyDraft+':'+form.dataset.familyId : form.dataset.resumeOwner ? 'qiyam-draft:'+form.dataset.resumeOwner+':'+form.dataset.resumeAction+':'+form.dataset.resumeKey : title ? 'qiyam-draft:' + title + ':' + id : '';
 };
 const fields = form => [...form.querySelectorAll('input[name],select[name],textarea[name]')].filter(el => !['file', 'password', 'hidden', 'submit'].includes(el.type));
 const snapshot = form => {
+ if(form.dataset.draftScope)return {scoped:Object.fromEntries(fields(form).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]))};
  if(form.dataset.familyDraft){
   const snapshotFields=root=>Object.fromEntries(fields(root).filter(el=>root!==form||!el.closest('.child')).map(el=>[el.name,el.type==='checkbox'?el.checked:el.value]));
   return {family:snapshotFields(form),children:[...form.querySelectorAll('.child')].map(child=>({id:child.dataset.child,values:snapshotFields(child)}))};
@@ -105,6 +108,15 @@ const drop = key => { try { localStorage.removeItem(key); } catch { /* storage f
 function restore(form, key, initial) {
   const saved = read(key);
   if (!saved) return;
+  if(form.dataset.draftScope){
+    if(!saved.scoped)return;
+    for(const el of fields(form)){
+      if(!Object.hasOwn(saved.scoped,el.name))continue;
+      if(el.type==='checkbox'){if(!el.disabled)el.checked=!!saved.scoped[el.name]}
+      else el.value=saved.scoped[el.name]??'';
+    }
+    form.dispatchEvent(new Event('restore-scoped'));draftNotice(form,key);return;
+  }
   if(saved.family){restoreFamily(form,saved);draftNotice(form,key);return}
   if(!Array.isArray(saved.values)||JSON.stringify({ rows:saved.rows, values:saved.values })===initial)return;
   const entries = form.querySelector('#entries');

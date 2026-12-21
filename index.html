@@ -31,6 +31,7 @@
  window.addEventListener('storage',event=>{if(event.key===key){choice=event.newValue;paint()}});
 })();</script>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="flows.css">
 <script src="boot-check.js"></script><script src="config.js"></script><script type="module" src="app.js"></script>
 </head>
 <body><div class="gate-theme"><button type="button" data-theme-switch aria-label="الوضع الداكن" title="تبديل المظهر"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path class="moon" d="M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g></svg></button></div><div id="root"><main class="loading"><img src="logo.webp" alt="قيم إنسان" width="120" height="147"></main></div><dialog id="dialog"></dialog><div id="notice" role="status" aria-live="polite"></div></body>

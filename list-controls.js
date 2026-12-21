@@ -89,7 +89,7 @@ export function compactFilters(main){
    const chips=el('div','active-filters');
    const presets=el('div','case-presets');
    const need=filters.find(c=>c.id==='need-filter'),kit=filters.find(c=>c.id==='trousseau-filter');
-   if(need&&kit){
+   if(need&&kit&&!main.querySelector('[name=queue]')){
      presets.setAttribute('role','group');presets.setAttribute('aria-label','اختيارات سريعة');
      for(const [name,level,request] of [['الكل','',''],['عاجل','4',''],['يحتاج متابعة','2',''],['شوار بنت','','yes']]){
        const b=el('button','case-preset',name);
@@ -113,6 +113,7 @@ export function compactFilters(main){
      filterButton.classList.toggle('applied',!!active.length);
      sortButton.classList.toggle('applied',sort.some(changed));
      for(const c of selects.filter(changed)){
+       if([...main.querySelectorAll('[data-meter]')].some(btn=>btn.dataset.meter===c.name&&btn.dataset.value===c.value))continue;
        const label=c.selectedOptions[0]?.textContent||'';
        const chip=el('button','filter-chip',label);
        chip.setAttribute('aria-label','إزالة '+label);
@@ -146,7 +147,7 @@ export function mountTabs(main,scope,loadDocs,renderFamilyTab){
  const team=scope==='team';
  const panels=[...main.querySelectorAll(':scope > .panel')];
  const groups=new Map();
- const order=team?['people','attendance','target','fines']:['profile','children','docs','aid','updates'];
+ const order=team?['people','attendance','target','fines']:['profile','docs','children','aid','updates'];
  for(const key of order){
    const nodes=panels.filter(p=>p.dataset.part===key);
    if(!nodes.length)continue;
@@ -227,7 +228,7 @@ export function assistantActions(box){
  const host=box.querySelector('.assistant-chips');
  if(!main||!host)return;
  const shortcuts={
-   families:[['.hero [data-action="family-edit"][data-key]:not([data-key=""])','تعديل بيانات الأسرة'],['[data-action="family-edit"]:not([data-key]),[data-action="family-edit"][data-key=""]','إضافة أسرة'],['[data-tab="docs"]','عرض المستندات'],['.list-tool','تصفية الأسر']],
+   families:[['.family-toolbar [data-action="family-edit"][data-key]:not([data-key=""])','تعديل بيانات الأسرة'],['[data-action="family-edit"]:not([data-key]),[data-action="family-edit"][data-key=""]','إضافة أسرة'],['[data-tab="docs"]','عرض المستندات'],['.list-tool','تصفية الأسر']],
    volunteers:[['[data-tab="attendance"]','فتح الحضور'],['[data-tab="fines"]','عرض الغرامات'],['[data-tab="target"]','عرض التارجت']],
    warehouse:[['[data-action="warehouse-edit"]:not([data-key]),[data-action="warehouse-edit"][data-key=""]','إضافة صنف'],['[data-action="cash-add"][data-key="expense"]','تسجيل مصروف'],['.list-tool','تصفية الأصناف']],
    campaigns:[['[data-action="receipt-goods"]','تسجيل وارد'],['[data-action="campaign-edit"]','فتح استمارة الفعالية']],

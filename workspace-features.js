@@ -1,24 +1,19 @@
+import {isPiece,bindPlan,planningFields,readPlan} from './distribution.js';
 import {compareNames,searchKey as norm,addListSearch,byName} from './directory.js';
 import {compactFilters,robotControls} from './list-controls.js';
 import {mountRobot} from './robot.js';
 import {cashSummary} from './ledger.js';
 import {bindIntake} from './stock-intake.js';
-import {quantityTable} from './team-work.js';
-export function workspaceFeatures({dailyWork,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget,targets}){
+import {header,meters,stockMetrics,stockRow,syncMeters,adjusted} from './flows.js';
+export function workspaceFeatures({dailyWork,eventStock,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget,targets}){
 function stockCards(){
-  const rows=stockList();
-  if(!rows.length)return empty('مفيش أصناف مطابقة. جرّب تغيير البحث أو التصفية.');
-  return quantityTable(['الصنف',editStock()?'الكمية ✎':'الكمية','الحالة','سعر الوحدة'],rows.map(row=>{
-    const d=row.data,id=clean(row.id),amount=stockQuantity(d),unit=clean(stockUnit(d)),state=stockState(d);
-    const target=Number(d.target)||0,missing=Math.max(0,Math.round((target-amount)*1000)/1000);
-    const details=clean(stockCaption(d))+(target?'<br>المستهدف '+num(target)+' '+unit+(missing?' · ناقص '+num(missing):''):'')+
-      (hasPrice(d)?'<br>قيمة الموجود '+moneyValue(Number(d.unitPrice)*amount):'');
-    return '<tr data-stock="'+id+'"><th scope="row">'+(stockSort==='manual'?'<button type="button" class="grip stock-grip" aria-label="تحريك الصنف بالسحب أو بالأسهم">↕</button>':'')+'<strong>'+clean(d.name)+'</strong><small>'+unit+'</small>'+
-      '<details class="quantity-more"><summary>'+(editStock()?'تفاصيل وتعديل':'التفاصيل')+'</summary><div>'+details+(editStock()?'<div class="quantity-actions">'+button('تعديل','warehouse-edit','secondary small',row.id)+deleteButton(row.id)+'</div>':'')+'</div></details></th>'+
-      '<td class="quantity-value">'+(editStock()?'<button type="button" class="quantity-edit" data-action="stock-count-edit" data-key="'+id+'" aria-label="تعديل كمية '+clean(d.name)+'">'+num(amount)+'</button>':num(amount))+'</td>'+
-      '<td><span class="quantity-status '+(amount?'good':d.everAvailable?'warn':'muted')+'">'+state+'</span></td>'+
-      '<td class="quantity-value">'+(hasPrice(d)?moneyValue(d.unitPrice):'—')+'</td></tr>';
-  }).join(''),'','stock-table');
+ const rows=stockList(),links=new Map();
+ if(visiblePages().includes('campaigns'))for(const event of records('campaign'))for(const item of eventStock(event)){
+    if(!links.has(item.catalog))links.set(item.catalog,[]);
+    links.get(item.catalog).push({event,item});
+ }
+ if(!rows.length)return '<div class="flow-empty">مفيش أصناف مطابقة.</div>';
+ return '<div class="flow-grid">'+rows.map(r=>stockRow(r,stockQuantity(r.data),stockUnit(r.data),stockSort==='manual',editStock(),links.get(r.id)||[])).join('')+'</div>';
 }
 function syncWarehouse(form){
   const packed=form.elements.packUnit.value==='كرتونة';
@@ -29,28 +24,49 @@ function syncWarehouse(form){
   const conversion=form.querySelector('#conversion');
   if(conversion){conversion.hidden=unit===conversion.dataset.old;form.elements.exchange.disabled=conversion.hidden;form.elements.exchange.required=!conversion.hidden;if(!conversion.hidden)form.elements.exchange.parentElement.firstChild.textContent='كل '+unit+' تساوي كام '+conversion.dataset.old+'؟'}
   form.elements.unitPrice.parentElement.firstChild.textContent='سعر '+unit+' بالجنيه';
-  form.querySelector('#stock-target-unit').textContent='بوحدة '+unit;
+
 }
-function editQuantity(row){
- const d=row.data.displayStock??row.data;
- const unit=d.packUnit||stockUnit(d),packed=unit==='كرتونة';
+function editQuantity(row,incoming=false){
+ const d=row.data.displayStock??row.data,unit=d.packUnit||stockUnit(d),packed=isPiece(unit);
  const total=Number(d.quantity)||0;
- dialog('تعديل كمية '+d.name,
-   '<div class="quantity-change full"><span>الموجود حاليًا</span><strong>'+clean(num(total)+' '+unit)+'</strong></div>'+
-   '<div class="full">'+input('quantity','الكمية الجديدة ('+unit+')',total,'number','required min="0" step="'+(packed?'1':'0.001')+'" max="10000000" inputmode="decimal"')+'</div>',
+ dialog('حركة '+d.name,
+   '<div class="quantity-change full"><span>الرصيد الحالي</span><strong>'+clean(num(total)+' '+unit)+'</strong></div>'+
+   (incoming?'<p class="full flow-hint">الوارد هنا يضاف للمخزن المشترك ويتحدّث في كل الفعاليات المرتبطة.</p>':'')+
+   '<div class="flow-tabs full" role="group" aria-label="نوع الحركة">'+
+   [['in','وارد'],['out','صرف خارج فعالية'],['set','تصحيح الرصيد']].map(([mode,name])=>`<button type="button" data-mode="${mode}">${name}</button>`).join('')+'</div>'+
+   '<div class="full">'+input('quantity','الكمية ('+unit+')','','number','required min="0" step="'+(packed?'1':'0.001')+'" max="10000000"')+'</div>'+
+   '<output class="full flow-hint" aria-live="polite"></output>',
    async (values,form)=>{
-     const quantity=Number(values.get('quantity'));
-     if(!Number.isFinite(quantity)||quantity<0||(packed&&!Number.isInteger(quantity)))throw Error('راجع الكمية الجديدة.');
-     const next={...d,quantity,everAvailable:Boolean(d.everAvailable||total>0||quantity>0)};
-     form.quantityUndo={row,email:getViewer().email};
-     if(!row.data.displayStock){await saveRecord('warehouse',next,row);return}
-     // Linked campaigns may still use the previous unit. Keep its conversion intact.
-     const base=stockUnit(row.data);
-     const factor=base===stockUnit(next)?1:next.unitRates?.[base];
-     if(!(factor>0))throw Error('راجع معامل التحويل من تفاصيل الصنف.');
-     await saveRecord('warehouse',{...row.data,displayStock:next,everAvailable:next.everAvailable,quantity:stockQuantity(next)*factor},row);
-   },null,{done:'حفظ الكمية'});
- const field=box.querySelector('[name=quantity]');field.focus();field.select();
+    const quantity=adjusted(total,values.get('quantity'),form.dataset.mode,packed);
+    const next={...d,quantity,everAvailable:Boolean(d.everAvailable||total>0||quantity>0)};
+    form.quantityUndo={row,email:getViewer().email};
+    if(!row.data.displayStock){await saveRecord('warehouse',next,row);return}
+    const base=stockUnit(row.data),factor=base===stockUnit(next)?1:next.unitRates?.[base];
+    if(!(factor>0))throw Error('راجع معامل التحويل من تفاصيل الصنف.');
+    await saveRecord('warehouse',{...row.data,displayStock:next,everAvailable:next.everAvailable,quantity:stockQuantity(next)*factor},row);
+   },null,{done:'حفظ الحركة'});
+ const form=box.querySelector('form'),field=form.elements.quantity;
+ form.dataset.noDraft='true';
+ const options=[...form.querySelectorAll('[data-mode]')];
+ if(incoming)form.querySelector('.flow-tabs').hidden=true;
+ function preview(){
+  const out=form.querySelector('output');
+  try{
+   out.textContent=field.value===''?'اكتب الكمية لمراجعة الرصيد قبل الحفظ.':'بعد الحفظ '+num(adjusted(total,field.value,form.dataset.mode,packed))+' '+unit;
+  }catch(err){out.textContent=err.message}
+ }
+ function choose(mode){
+  form.dataset.mode=mode;
+  for(const opt of options)opt.setAttribute('aria-pressed',String(opt.dataset.mode===mode));
+  field.parentElement.firstChild.textContent=({in:'الكمية الواردة',out:'كمية الصرف',set:'الرصيد الصحيح'})[mode]+' ('+unit+')';
+  const pending=stockMetrics(d,stockQuantity(d)).remaining;
+  const planned=d.packUnit==='كرتونة'?pending/d.packSize:pending;
+  field.value=mode==='set'?total:mode==='out'&&planned&&(!packed||Number.isInteger(planned))?planned:'';
+  field.min=mode==='set'?'0':field.step;
+  field.focus();field.select();preview();
+ }
+ for(const opt of options)opt.onclick=()=>choose(opt.dataset.mode);
+ field.oninput=preview;choose('in');
 }
 function warehouseForm(row){
   const d=row?.data?.displayStock??row?.data??{};
@@ -59,13 +75,14 @@ function warehouseForm(row){
     input('quantity','الكمية الموجودة',d.quantity,'number','required min="0" step="0.001" max="10000000"')+
     (linked?'<div class="full" id="conversion" data-old="'+clean(stockUnit(d))+'">'+input('exchange','كل وحدة جديدة تساوي كام من الوحدة القديمة؟','','number','min="0.000001" step="any"')+'<small>راجع الكمية والمستهدف والسعر بالوحدة الجديدة قبل الحفظ.</small></div>':'')+select('packUnit','وحدة التخزين',units.map(x=>[x,x]),d.packUnit,'')+
     input('unitPrice','سعر وحدة المحتوى بالجنيه',d.unitPrice,'number','min="0" step="0.01"')+
-    '<label>الكمية المستهدفة <span class="subtle" id="stock-target-unit"></span><input name="target" type="number" min="0" max="100000000" step="0.001" value="'+clean(d.target)+'"></label>'+
+    planningFields(d,select,input,clean)+
     '<div class="pack-details full"><div class="form-grid">'+input('packSize','كم وحدة في الكرتونة؟',d.packSize,'number','required min="0.001" step="0.001" max="10000"')+
     select('contentUnit','وحدة محتوى الكرتونة',units.filter(u=>u!=='كرتونة').map(x=>[x,x]),d.contentUnit,'')+'</div></div>',
     async values=>{
       const data={...d,...asObject(values),everAvailable:Boolean(d.everAvailable||Number(d.quantity)>0||Number(values.get('quantity'))>0),quantity:Number(values.get('quantity')),target:values.get('target')===''?'':Number(values.get('target')),packUnit:values.get('packUnit'),
         packSize:Number(values.get('packSize')||1),contentUnit:values.get('contentUnit')||''};
-      delete data.exchange;
+      delete data.exchange;readPlan(values,data,stockUnit(data));
+      if(data.planLink&&stockUnit(d)!==stockUnit(data))throw Error('ابدأ خطة جديدة قبل تغيير وحدة خطة لها صرف.');
       if(row&&stockUnit(d)!==stockUnit(data)){
         const factor=Number(values.get('exchange'));
         if(linked&&!(factor>0))throw Error('سجّل معامل التحويل للصنف المرتبط.');
@@ -83,7 +100,7 @@ function warehouseForm(row){
           unitPrice:hasPrice(data)?Number(data.unitPrice)/ratio:''},row);
       }else await saveRecord('warehouse',data,row);
     },row);
-  syncWarehouse(box.querySelector('form'));
+  syncWarehouse(box.querySelector('form'));bindPlan(box.querySelector('form'),num,d);
 }
 function shortageCost(item){
   const w=byId(item.catalog)?.data;
@@ -103,15 +120,23 @@ function orderedProducts(){
 }
 function stockList(){
   const query=norm(stockQuery);
-  const list=orderedProducts().filter(({data})=>(!stockFilter||stockFilter===stockState(data))&&norm(data.name).includes(query));
-  if(stockSort==='need'){const lvl=d=>{const q=stockQuantity(d);if(!q)return 0;const t=Number(d.target)||0;return t&&q<t?1:2};list.sort((a,b)=>lvl(a.data)-lvl(b.data)||byName(a,b))}
+  const list=orderedProducts().filter(({data})=>(!stockFilter||stockFilter===stockState(data)||stockMetrics(data,stockQuantity(data))[stockFilter]===true)&&norm(data.name).includes(query));
+  if(stockSort==='need'){const lvl=d=>{const q=stockQuantity(d);if(!q)return 0;return stockMetrics(d,q).missing?1:2};list.sort((a,b)=>lvl(a.data)-lvl(b.data)||byName(a,b))}
   if(['low','high'].includes(stockSort))list.sort((a,b)=>Number(hasPrice(b.data))-Number(hasPrice(a.data))||(Number(a.data.unitPrice)-Number(b.data.unitPrice))*(stockSort==='low'?1:-1));
   return list;
 }
 function warehouseProducts(){
-  return (editStock()?panel('إضافة وارد سريع','<form id="quick-intake"><label>اكتب الكمية والصنف<input name="sentence" required maxlength="120" placeholder="جالنا ٣٠٠ رز" autocomplete="off"></label><button type="submit" class="btn">أضف للمخزن</button><output aria-live="polite"></output></form>'):'' )+panel('أصناف المخزن','<div class="tools stock-tools quantity-filters" role="group" aria-label="فلترة المخزن">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
-    select('stockFilter','الحالة',[['','كل الحالات'],...['متوفر','نفد','غير متوفر'].map(s=>[s,s])],stockFilter)+
-    select('stockSort','ترتيب حسب',[['name','الاسم أ – ي'],['need','الناقص الأول'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['manual','ترتيبي بالسحب']],stockSort)+'</div><div id="stock-list">'+stockCards()+'</div>',editStock()?button('+ إضافة صنف','warehouse-edit'):'');
+ const rows=orderedProducts(),metrics=rows.map(({data})=>stockMetrics(data,stockQuantity(data)));
+ const count=key=>metrics.filter(m=>m[key]).length;
+ const summary=meters('stockFilter',[['','الكل',rows.length],['low','ناقص',count('low'),'hot'],['empty','رصيد صفر',count('empty'),'sand'],['met','مكتمل',count('met'),'green']],stockFilter);
+ const intake=editStock()?`<details class="flow-bulk"><summary>وارد سريع بالكتابة</summary>
+  <form id="quick-intake"><label>الكمية والصنف<input name="sentence" required maxlength="120" placeholder="مثال ٢٠ كجم سكر" autocomplete="off"></label>
+  <button type="submit" class="btn">أضف للمخزن</button><output aria-live="polite"></output></form></details>`:'';
+ return header("warehouse","المخزن","الأصناف "+num(rows.length)+" · النواقص "+num(count('low')),editStock()?button('+ إضافة صنف','warehouse-edit','flow-primary'):'')+
+  summary+'<div class="quantity-filters" role="group" aria-label="فلترة المخزن">'+input('stockQuery','بحث باسم الصنف',stockQuery,'search')+
+  select('stockFilter','الحالة',[['','كل الحالات'],['low','ناقص أو رصيده صفر'],['empty','رصيد صفر'],['met','بلغ المستهدف'],...['متوفر','نفد','غير متوفر'].map(s=>[s,s])],stockFilter)+
+  select('stockSort','ترتيب حسب',[['name','الاسم أ – ي'],['need','الناقص الأول'],['low','سعر الوحدة من الأرخص'],['high','سعر الوحدة من الأغلى'],['manual','ترتيبي بالسحب']],stockSort)+'</div>'+
+  intake+'<div id="stock-list">'+stockCards()+'</div>';
 }
 function moveHandle(person=false){
  if(!person||!manualPeople())return '';
@@ -174,7 +199,7 @@ document.addEventListener('keydown',e=>{
   moveProduct(source,e.key==='ArrowUp'?source.previousElementSibling:source.nextElementSibling);
   e.target.focus();
 });
-const directories={families:'family',campaigns:'campaign',warehouse:'warehouse',donors:'donor',volunteers:'volunteer',areas:'region',updates:'update'};
+const directories={families:'family',campaigns:'campaign',warehouse:'warehouse',donors:'donor',volunteers:'volunteer',updates:'update'};
 function dashboardArt(name){
   return '<img class="dashboard-art dashboard-art-'+name+'" src="./dashboard-'+name+'.webp" alt="" width="240" height="240">';
 }
@@ -329,8 +354,10 @@ function dashboard(){
   const today=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Cairo'}).format(new Date());
   const greeting=own?.data.name?.trim().split(/\s+/)[0];
   return '<header class="overview-head dashboard-welcome"><div><p>'+today+'</p><h1>'+(greeting?'أهلًا، '+clean(greeting):'لوحة الفريق')+'</h1></div></header>'+
+    '<div class="flow-home">'+['families','warehouse','campaigns'].filter(p=>pages.includes(p)).map(p=>
+     '<button type="button" data-action="nav" data-key="'+p+'"><img alt="" src="./section-'+p+'.webp" width="64" height="64">'+clean(p==='warehouse'&&!canProducts()?'الفلوس':sideLabels[p])+'</button>').join('')+'</div>'+
     '<div class="dashboard-overview'+(canMoney()?' has-finances':'')+(summary?' has-target':'')+'">'+teamFinances()+personalTarget(summary)+upcomingMeeting(meeting)+'</div>'+
-    dailyWork.day(true)+sectionCarousel(pages)+
+    dailyWork.day(true)+sectionCarousel(pages.filter(page=>!['families','warehouse','campaigns'].includes(page)))+
     panel('آخر تحديثات الفريق',named(updates.slice(-4).reverse(),r=>line(r.data.name,[r.data.meetingDate?.replace('T',' '),r.data.notes].filter(Boolean).join(' · '))),button('كل التحديثات','nav','secondary small','updates'));
 }
 document.addEventListener('input',({target})=>{
@@ -351,12 +378,13 @@ function filterEventStock(){
  if(message)message.hidden=rows.some(row=>!row.hidden);
 }
 document.addEventListener('change',({target})=>{
+  if(target.name==='eventStockFilter'||target.name==='stockFilter')syncMeters(target);
   if(target.name==='eventStockFilter')filterEventStock();
   if(target.name==='eventSort'){
     const body=document.querySelector('#event-products');
     if(!body)return;
     const weight=target.value==='missing'?1:target.value==='complete'?-1:0;
-    const rows=[...body.rows];
+    const rows=[...body.children];
     rows.sort((a,b)=>weight*(Number(b.dataset.missing==='yes')-Number(a.dataset.missing==='yes'))||
       compareNames(a.dataset.productName,b.dataset.productName));
     body.append(...rows);
@@ -373,10 +401,10 @@ function organizeFamily(form){
  const grid=form.querySelector(':scope > .form-grid'),actions=form.querySelector('.dialog-actions');
  const docs=form.querySelector('.family-attachments'),scan=form.querySelector('.scan-bar');
  const groups=[
-  ['ولي الأمر والتواصل',['name','mobile','whatsapp','relation','marital','nationalId','job']],
-  ['أفراد الأسرة',['familySize','father','deathDate']],
-  ['السكن والدخل',['region','address','landmark','house','rent','income','pension']],
-  ['الاحتياجات والمتابعة',['priority','needs','trousseau','assignee','visit','notes','registered','years','healthPerson','healthNotes']],
+  ['ولي الأمر والتواصل',['name','mobile','whatsapp','nationalId','relation','marital','job']],
+  ['الأب والأطفال',['father','deathDate','familySize']],
+  ['السكن والدخل',['address','landmark','house','rent','income','pension']],
+  ['الاحتياجات والمتابعة',['needs','trousseau','assignee','visit','notes','registered','years','healthPerson','healthNotes']],
   [docs?'المراجعة والمستندات':'مراجعة البيانات',[]]
  ];
  const entries=grid.querySelector('#entries'),children=[entries.previousElementSibling,entries,entries.nextElementSibling];
@@ -399,7 +427,7 @@ function organizeFamily(form){
    }
    if(i===1)step.append(...children);
    grid.append(step);
-   const tab=btn(num(i+1),()=>show(i),'step-button');
+   const tab=btn(['التواصل','الأطفال','السكن','المتابعة',docs?'المستندات':'المراجعة'][i],()=>show(i),'step-button');
    tab.title=title;tab.setAttribute('aria-label',title);steps.append(tab);
    return step;
  });
@@ -415,7 +443,7 @@ function organizeFamily(form){
  function preview(){
    const value=name=>{const field=form.elements.namedItem(name);return field?.selectedOptions?.[0]?.value?field.selectedOptions[0].textContent:field?.value?.trim()};
    const kids=[...entries.querySelectorAll('[name=childName]')].map(input=>input.value.trim()).filter(Boolean);
-   const values=[[value('name'),value('mobile'),value('whatsapp')],[value('father'),...kids],[value('region'),value('address'),value('house'),value('income')],[value('priority'),value('needs'),value('healthNotes')]];
+   const values=[[value('name'),value('mobile'),value('whatsapp')],[value('father'),...kids],[value('address'),value('house'),value('income')],[value('needs'),value('healthNotes')]];
    review.replaceChildren(...values.map((items,i)=>{
      const row=btn('',()=>show(i),'review-line');
      const head=document.createElement('strong'),sub=document.createElement('span');
@@ -466,7 +494,7 @@ function filterFeedback(event){
     if(!control.isConnected||reduceMotion.matches)return;
     const results=document.querySelector(selector);
     if(!results)return;
-    const rows=[...results.querySelectorAll('tbody tr:not([hidden]),.family,.empty')].slice(0,6);
+    const rows=[...results.querySelectorAll('tbody tr:not([hidden]),.flow-family,.flow-stock,.flow-item:not([hidden]),.empty')].slice(0,6);
     for(const [index,row] of rows.entries()){
       if(!row.animate)continue;
       for(const animation of row.getAnimations())if(animation.id==='filter-feedback')animation.cancel();
@@ -492,11 +520,11 @@ function navigation(){
  main.querySelectorAll('.quantity-filters select,.quantity-filters input[type=search]').forEach(markFilter);
  if(current==='warehouse'&&editStock())bindIntake(main.querySelector('#quick-intake'),{rows:()=>records('warehouse'),save:saveRecord,refresh:refreshStock,notify,qty:stockQuantity,unit:stockUnit,create:entry=>{
    warehouseForm();const fields=box.querySelector('form').elements;fields.name.value=entry.name;fields.quantity.value=entry.amount;
-   if(entry.unit)fields.packUnit.value=entry.unit;syncWarehouse(box.querySelector('form'));fields.packUnit.focus();
+   if(entry.unit)fields.packUnit.value=entry.unit;fields.packUnit.dispatchEvent(new Event('change',{bubbles:true}));syncWarehouse(box.querySelector('form'));fields.packUnit.focus();
  }});
 
  const tools=main.querySelector('.top-tools');
- const quickActions={warehouse:['warehouse-edit','cash-add'],campaigns:['campaign-edit','receipt-goods'],volunteers:['volunteer-edit','attendance-day','target-pay'],donors:['donor-edit'],areas:['region-edit'],updates:['task-add','update-edit','meeting-edit']};
+ const quickActions={warehouse:['warehouse-edit','cash-add'],campaigns:['campaign-edit','receipt-goods'],volunteers:['volunteer-edit','attendance-day','target-pay'],donors:['donor-edit'],updates:['task-add','update-edit','meeting-edit']};
  if(tools&&quickActions[current]){
    const menu=document.createElement('details');menu.className='context-add';
    const label=document.createElement('summary');label.textContent='＋ إضافة';menu.append(label);
@@ -521,6 +549,13 @@ function navigation(){
  mountRobot(ask,()=>openAssistant(current));
  addListSearch(main,current,detail);
  compactFilters(main);
+ const sortEvents=main.querySelector('[name=eventSort]');
+ if(sortEvents){sortEvents.dispatchEvent(new Event('change',{bubbles:true}));filterEventStock()}
+ if(['families','monthly','warehouse','campaigns'].includes(current)){
+   ask.hidden=true;
+   ask.remove();
+ }
+ if(current==='monthly')nav.querySelector('[data-key="families"]')?.classList.add('selected-register');
  if(tools){tools.insertAdjacentHTML('afterbegin',"<button type=\"button\" data-theme-switch aria-label=\"الوضع الداكن\" title=\"تبديل المظهر\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"><path class=\"moon\" d=\"M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z\"/><g class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></g></svg></button>");tools.firstElementChild.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'))}
  if(tools){
    const menu=document.createElement('details');menu.className='team-tools';
@@ -534,9 +569,12 @@ function navigation(){
    tray.addEventListener('click',e=>{if(e.target.closest('button'))menu.open=false});
    menu.append(tray);tools.append(menu);
  }
- robotControls(main,ask,()=>openAssistant(current));
+ if(ask.isConnected)robotControls(main,ask,()=>openAssistant(current));else if(tools){
+   const help=document.createElement('button');help.className='btn secondary small';help.type='button';help.textContent='اسأل قيم';
+   help.onclick=()=>openAssistant(current);tools.querySelector('.tools-tray')?.append(help);
+ }
  for(const item of items){
-   item.classList.toggle('dock-item',['home','families','warehouse','volunteers','chat'].includes(item.dataset.key));
+   item.classList.toggle('dock-item',['home','families','warehouse','campaigns','volunteers',...(!items.some(i=>i.dataset.key==='campaigns')?['chat']:[])].includes(item.dataset.key));
    const icon=main.querySelector('.module-card[data-key="'+item.dataset.key+'"] .module-icon');
    if(icon)icon.append(item.querySelector('svg').cloneNode(true));
  }
@@ -544,7 +582,7 @@ function navigation(){
  if(home)home.setAttribute('d','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z');
  const more=document.createElement('button');more.type='button';more.className='dock-more';more.setAttribute('aria-haspopup','dialog');
  more.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg><span>المزيد</span>';
- if(!nav.querySelector('.dock-item[aria-current]'))more.classList.add('selected');
+ if(!nav.querySelector('.dock-item[aria-current],.selected-register'))more.classList.add('selected');
  more.onclick=()=>{
    box.innerHTML='<header class="section-head"><h2 id="dialog-title">أقسام الفريق</h2>'+button('إغلاق','close','ghost small')+'</header><div class="more-grid"></div>';
    const list=box.querySelector('.more-grid');
