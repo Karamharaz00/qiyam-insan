@@ -421,6 +421,79 @@ function familyTab(part,panel){
  host.after(more);
  append();
 }
+
+// Keep small previews only for this mounted list. Filtering and sorting replace its cards.
+const portraitLists=new WeakMap();
+const waitingPortraits=new Set();
+let activePortraits=0;
+const portraitObserver=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
+ for(const {target,isIntersecting} of entries){
+   if(isIntersecting&&target.isConnected)waitingPortraits.add(target);
+   else waitingPortraits.delete(target);
+ }
+ drainPortraits();
+},{rootMargin:"120px 0px"}):null;
+
+function drainPortraits(){
+ while(activePortraits<3&&waitingPortraits.size){
+   const slot=waitingPortraits.values().next().value;
+   waitingPortraits.delete(slot);
+   portraitObserver?.unobserve(slot);
+   if(!slot.isConnected)continue;
+   activePortraits++;
+   fillPortrait(slot).finally(()=>{activePortraits--;drainPortraits()});
+ }
+}
+async function smallPortrait(id,valid){
+ const docs=await Ge(id);
+ if(!valid())return;
+ const name=docs.map(We).filter(doc=>doc.type==="photo").pop()?.name;
+ if(!name)return "";
+ const file=await gt(id,name);
+ try{
+   if(!valid()||!file.image)return;
+   const img=new Image();
+   img.src=file.url;
+   await img.decode();
+   if(!valid())return;
+   const canvas=document.createElement("canvas");
+   canvas.width=160;canvas.height=200;
+   const scale=Math.max(160/img.naturalWidth,200/img.naturalHeight);
+   const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+   canvas.getContext("2d").drawImage(img,(160-w)/2,(200-h)*.3,w,h);
+   return canvas.toDataURL("image/jpeg",.88);
+ }finally{URL.revokeObjectURL(file.url)}
+}
+async function fillPortrait(slot){
+ const list=slot.closest("#family-list"),id=slot.closest(".flow-family")?.dataset.key,user=b?.email;
+ const valid=()=>list?.isConnected&&user&&user===b?.email&&Ze()&&familyPage(ee)&&!z&&E(id)?.kind==="family"&&registerOf(E(id))===ee;
+ if(!id||!valid())return;
+ let cache=portraitLists.get(list);
+ if(!cache){cache=new Map();portraitLists.set(list,cache)}
+ if(!cache.has(id))cache.set(id,smallPortrait(id,valid));
+ try{
+   const src=await cache.get(id);
+   if(!valid()||!list.contains(slot))return;
+   if(!src){slot.title="لا توجد صورة متاحة";return}
+   const img=new Image();
+   img.alt="صورة الأم أو ولي الأمر";
+   img.src=src;
+   slot.replaceChildren(img);
+ }catch{
+   cache.delete(id);
+   if(valid()&&list.contains(slot))slot.title="تعذّر تحميل الصورة";
+ }
+}
+window.customElements?.define("guardian-thumbnail",class extends HTMLElement{
+ connectedCallback(){
+   if(portraitObserver)portraitObserver.observe(this);
+   else{waitingPortraits.add(this);drainPortraits()}
+ }
+ disconnectedCallback(){
+   waitingPortraits.delete(this);
+   portraitObserver?.unobserve(this);
+ }
+});
 async function showGuardianPhoto(slot,familyId,docs,valid){
  if(!slot)return;
  const photo=docs.filter(doc=>doc.type==="photo").pop();

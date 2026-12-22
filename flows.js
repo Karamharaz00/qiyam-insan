@@ -53,8 +53,11 @@ function day(value){
 export function familyRow(row,limit,date,count,contact,review,docs){
  const d=row.data,missing=gaps(d),{ages}=ageDetails(d,date);
  return `<article class="family-tile"><button type="button" class="flow-family" data-action="family-open" data-key="${esc(row.id)}">
-   <span class="family-title"><strong>${esc(d.name||'بدون اسم')}</strong><span class="until">${timeLeft(d,limit,date)}</span></span>
-   <span class="family-father">الأب · ${esc(d.father||'غير مسجّل')}</span>
+   <span class="family-card-head"><span class="family-card-names">
+     <span class="family-title"><strong>${esc(d.name||'بدون اسم')}</strong></span>
+     <span class="family-father">الأب · ${esc(d.father||'غير مسجّل')}</span>
+     <span class="until">${timeLeft(d,limit,date)}</span>
+   </span>${docs?'<guardian-thumbnail><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="24" cy="16" r="8"/><path d="M8 41a16 14 0 0 1 32 0"/></svg></guardian-thumbnail>':''}</span>
    <span class="kids-line"><b>${esc(count)}</b>${(d.children||[]).map((kid,i)=>`<span class="child-chip">${esc(childLabel(kid,ages[i]))}</span>`).join('')}</span>
    <span class="address-line">${glyph('pin')}${esc([d.address,d.landmark].filter(Boolean).join('، ')||'العنوان غير مسجّل')}</span>
    ${review&&missing.length?`<span class="flow-gap">${glyph('alert')}ناقص ${esc(missing.map(v=>v[1]).join('، '))}</span>`:''}</button>
