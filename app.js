@@ -465,9 +465,11 @@ async function smallPortrait(id,valid){
    if(!valid())return;
    const canvas=document.createElement("canvas");
    canvas.width=160;canvas.height=200;
-   const scale=Math.max(160/img.naturalWidth,200/img.naturalHeight);
+   const scale=Math.min(160/img.naturalWidth,200/img.naturalHeight);
    const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
-   canvas.getContext("2d").drawImage(img,(160-w)/2,(200-h)*.3,w,h);
+   const ctx=canvas.getContext("2d");
+   ctx.fillStyle="#fff";ctx.fillRect(0,0,160,200);
+   ctx.drawImage(img,(160-w)/2,(200-h)/2,w,h);
    const normal=canvas.toDataURL("image/png");
    return {normal,framed:portraitPreview(img,valid)};
  }finally{URL.revokeObjectURL(file.url)}
