@@ -444,6 +444,13 @@ function drainPortraits(){
    fillPortrait(slot).finally(()=>{activePortraits--;drainPortraits()});
  }
 }
+// Keep the existing photo visible while local framing starts, or if it is unavailable.
+async function portraitPreview(img,valid){
+ try{
+   const {preview}=await import("./portrait.js");
+   return await preview(img,valid);
+ }catch{return null}
+}
 async function smallPortrait(id,valid){
  const docs=await Ge(id);
  if(!valid())return;
@@ -461,7 +468,8 @@ async function smallPortrait(id,valid){
    const scale=Math.max(160/img.naturalWidth,200/img.naturalHeight);
    const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
    canvas.getContext("2d").drawImage(img,(160-w)/2,(200-h)*.3,w,h);
-   return canvas.toDataURL("image/jpeg",.88);
+   const normal=canvas.toDataURL("image/png");
+   return {normal,framed:portraitPreview(img,valid)};
  }finally{URL.revokeObjectURL(file.url)}
 }
 async function fillPortrait(slot){
@@ -477,8 +485,12 @@ async function fillPortrait(slot){
    if(!src){slot.title="لا توجد صورة متاحة";return}
    const img=new Image();
    img.alt="صورة الأم أو ولي الأمر";
-   img.src=src;
+   img.src=src.normal;
    slot.replaceChildren(img);
+   // Model startup must not occupy the three slots for loading original photos.
+   src.framed.then(framed=>{
+     if(framed&&valid()&&slot.contains(img))img.src=framed;
+   });
  }catch{
    cache.delete(id);
    if(valid()&&list.contains(slot))slot.title="تعذّر تحميل الصورة";
@@ -518,6 +530,8 @@ async function showGuardianPhoto(slot,familyId,docs,valid){
    button.setAttribute("aria-label","تكبير صورة الأم أو ولي الأمر");
    button.append(img);
    slot.replaceChildren(button);
+   const framed=await portraitPreview(img,valid);
+   if(framed&&valid()&&slot.contains(img))img.src=framed;
  }catch{
    if(valid())portraitRetry(slot,familyId);
  }finally{
