@@ -1,22 +1,7 @@
 // Only a temporary preview. The original storage object and document viewer stay untouched.
 // The detector runs in an opaque-origin frame without account/session access.
 // Load model files before passing in any pixels, then disable network requests.
-// Rotate the whole image around its centre. Expand the canvas to retain all four corners.
-function turn(source,angle){
- if(!angle)return source;
- const c=document.createElement("canvas");
- const cs=Math.abs(Math.cos(angle)),sn=Math.abs(Math.sin(angle));
- c.width=Math.ceil(cs*source.width+sn*source.height-1e-7);
- c.height=Math.ceil(sn*source.width+cs*source.height-1e-7);
- const ctx=c.getContext("2d");
- ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
- ctx.translate(c.width/2,c.height/2);
- ctx.rotate(angle);
- ctx.drawImage(source,-source.width/2,-source.height/2);
- return c;
-}
-
-async function visionFrame(turn){
+async function visionFrame(){
  const channel=new Promise(resolve=>addEventListener("message",function receive(e){
    if(e.source!==parent||!e.ports[0])return;
    removeEventListener("message",receive);
@@ -35,62 +20,29 @@ async function visionFrame(turn){
    const segmenter=await ImageSegmenter.createFromOptions(wasm,{
      baseOptions:{modelAssetPath:models+"image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite"},
      runningMode:"IMAGE",outputCategoryMask:false,outputConfidenceMasks:true
-   }).catch(()=>null);
+   });
    const lock=document.createElement("meta");
    lock.httpEquiv="Content-Security-Policy";
    lock.content="default-src 'none'; connect-src 'none'; script-src 'wasm-unsafe-eval'; form-action 'none'; base-uri 'none'";
    document.head.append(lock);
    const input=document.createElement("canvas");
-   function upright(){
-     // The decoder already handled EXIF. A wide photo can still be upright.
-     for(const q of [0,1,-1,2]){
-       let angle=q*Math.PI/2;
-       let canvas=turn(input,angle);
-       const faces=detector.detect(canvas).detections;
-       if(faces.length>1)return null;
-       const face=faces[0];
-       if(!face?.boundingBox||!(face.categories[0]?.score>=.78))continue;
-       const [a,b,,mouth]=face.keypoints||[];
-       if(!a||!b||!mouth)continue;
-       const dx=(b.x-a.x)*canvas.width,dy=(b.y-a.y)*canvas.height;
-       const span=Math.hypot(dx,dy);
-       const drop=(mouth.y-(a.y+b.y)/2)*canvas.height;
-       if(!(span>.16*face.boundingBox.width&&drop>.35*span&&Math.abs(dx)>Math.abs(dy)))continue;
-       let box=face.boundingBox;
-       const roll=Math.atan(dy/dx);
-       if(Math.abs(roll)>Math.PI/60){
-         // Only straighten when the eyes and the second detection agree.
-         const aligned=turn(input,angle-roll);
-         const next=detector.detect(aligned).detections;
-         if(next.length>1)return null;
-         const hit=next[0],p=hit?.keypoints;
-         if(hit?.boundingBox&&hit.categories[0]?.score>=.78&&p?.length>=4&&
-            Math.abs((p[1].y-p[0].y)*aligned.height)<.10*span&&p[3].y>p[0].y){
-           canvas=aligned;box=hit.boundingBox;angle-=roll;
-         }
-       }
-       return {box,angle,canvas};
-     }
-     return null;
-   }
    port.onmessage=({data:{id,pixels}})=>{
      let output=null;
      try{
        input.width=pixels.width;input.height=pixels.height;
        input.getContext("2d").putImageData(pixels,0,0);
-       const pose=upright();
-       if(pose){
-         const {box,angle,canvas}=pose;
-         output={box,angle};
-         segmenter?.segment(canvas,result=>{
+       const faces=detector.detect(input).detections;
+       if(faces.length===1&&faces[0].categories[0]?.score>=.78){
+         const box=faces[0].boundingBox;
+         segmenter.segment(input,result=>{
            const masks=result.confidenceMasks;
            const mask=masks?.length===1?masks[0]:masks?.[1];
-           if(mask)output={box,angle,alpha:mask.getAsFloat32Array().slice(),width:mask.width,height:mask.height};
+           if(mask)output={box,alpha:mask.getAsFloat32Array().slice(),width:mask.width,height:mask.height};
          });
        }
-     }catch{ /* A confirmed rotation remains useful if segmentation fails. */ }
+     }catch{output=null}
      input.width=1;
-     port.postMessage({id,output},output?.alpha?[output.alpha.buffer]:[]);
+     port.postMessage({id,output},output?[output.alpha.buffer]:[]);
    };
    port.postMessage({ready:true});
  }catch{port.postMessage({ready:false})}
@@ -127,7 +79,7 @@ function startEngine(){
      pending.delete(data.id);
    };
    frame.onload=()=>frame.contentWindow.postMessage("init","*",[port2]);
-   frame.srcdoc='<meta name="referrer" content="no-referrer"><body><script>('+visionFrame.toString()+')('+turn.toString()+')<\/script>';
+   frame.srcdoc='<meta name="referrer" content="no-referrer"><body><script>('+visionFrame.toString()+')()<\/script>';
    document.body.append(frame);
  });
 }
@@ -138,89 +90,40 @@ function surface(width,height){
  return c;
 }
 
-// Measure connected foreground from the crown down to just below the chin.
-// The outer shoulders may leave the frame, the head covering must fit inside it.
-function outline(source,result){
+// Retain the existing 4:5 slots. Scale both axes equally and never whiten the face box.
+function compose(source,result){
+ if(!result)return null;
  const {box,alpha,width,height}=result;
  if(!box||!alpha||width*height!==alpha.length||width<2||height<2)return null;
  const {originX:x,originY:y,width:w,height:h}=box;
  if(![x,y,w,h].every(Number.isFinite)||w<30||h<30||x<0||y<0||
     x+w>source.width||y+h>source.height||w/h<.58||w/h>1.55)return null;
  const cx=x+w/2,cy=y+h/2;
- const sx=width/source.width,sy=height/source.height;
- const mid=Math.floor(cx*sx),mx=w*sx,my=h*sy;
- const minRow=Math.max(0,Math.floor(cy*sy-1.7*my));
- const maxRow=Math.min(height-1,Math.ceil(cy*sy+.65*my));
- let core=0,solid=0,crown=height,extent=0;
- const edges=[];
- for(let j=maxRow;j>=minRow;j--){
-   const row=j*width;
-   if(Math.abs(j-cy*sy)<.34*my){
-     for(let i=Math.floor(mid-.33*mx);i<=mid+.33*mx;i++){
-       core++;if(alpha[row+i]>.70)solid++;
-     }
-   }
-   // Bridge small holes within fabric, but ignore isolated background specks.
-   const edge=dir=>{
-     let last=mid;
-     for(let i=mid;i>=0&&i<width;i+=dir){
-       if(alpha[row+i]>.13)last=i;
-       if(Math.abs(i-last)>Math.max(2,.10*mx))break;
-     }
-     return last;
-   };
-   const l=edge(-1),r=edge(1);
-   if(r-l<.10*mx)continue;
-   edges[j]=[l,r];
-   crown=j;
-   extent=Math.max(extent,mid-l+1,r-mid+1);
- }
- if(!core||solid/core<.9||!extent)return null;
- const rise=cy-crown/sy,half=extent/sx;
- // Do not trust a mask that cuts into the face or fills the entire background.
- if(rise<.53*h||half<.53*w||half>1.65*w||rise>1.67*h)return null;
- return {cx,cy,w,h,rise,half,edges,sx,sy};
-}
-
-function compose(raw,result){
- if(!result)return null;
- const source=turn(raw,result.angle);
- const bounds=outline(source,result);
- const canvas=surface(240,300),ctx=canvas.getContext("2d");
+ const scale=Math.min(160/w,200/h);
+ const left=120-cx*scale,top=140-cy*scale;
+ const output=surface(240,300),ctx=output.getContext("2d");
  ctx.fillStyle="#fff";ctx.fillRect(0,0,240,300);
- if(!bounds){
-   if(!result.angle)return null;
-   const fit=Math.min(240/source.width,300/source.height);
-   const w=source.width*fit,h=source.height*fit;
-   ctx.drawImage(source,(240-w)/2,(300-h)/2,w,h);
-   return canvas.toDataURL("image/png");
- }
- const {cx,cy,w,h,rise,half,edges,sx,sy}=bounds;
- // At least 22 px over the crown and 15 px on either side, plus shoulder room.
- const scale=Math.min(128/w,145/h,105/half,278/(rise+1.20*h));
- const left=120-cx*scale,top=Math.max(131,rise*scale+22)-cy*scale;
- ctx.imageSmoothingQuality="high";
  ctx.drawImage(source,left,top,source.width*scale,source.height*scale);
  const image=ctx.getImageData(0,0,240,300),rgba=image.data;
- const {alpha,width}=result;
- let background=0;
+ let core=0,solid=0,background=0;
  for(let j=0;j<300;j++)for(let i=0;i<240;i++){
-   const px=(i+.5-left)/scale,py=(j+.5-top)/scale;
-   if(px<0||px>=source.width||py<0||py>=source.height)continue;
-   const u=Math.floor(px*sx),v=Math.floor(py*sy),confidence=alpha[v*width+u];
+   const sx=(i+.5-left)/scale,sy=(j+.5-top)/scale;
+   if(sx<0||sx>=source.width||sy<0||sy>=source.height)continue;
+   const u=Math.floor(sx*width/source.width),v=Math.floor(sy*height/source.height);
+   const confidence=alpha[v*width+u];
    if(!Number.isFinite(confidence))return null;
-   // Preserve the actual face pixels, and fill accidental holes inside the scarf.
-   if(Math.abs(px-cx)<=.54*w&&Math.abs(py-cy)<=.55*h)continue;
-   const range=edges[v];
-   if(range&&u>range[0]+1&&u<range[1]-1)continue;
-   if(confidence<.15)background++;
-   const keep=Math.max(0,Math.min(1,(confidence-.08)/.50));
+   const dx=Math.abs(sx-cx)/w,dy=Math.abs(sy-cy)/h;
+   if(dx<.34&&dy<.35){core++;if(confidence>.7)solid++}
+   if(dx<=.54&&dy<=.55)continue;
+   if(confidence<.2)background++;
+   const keep=Math.max(0,Math.min(1,(confidence-.18)/.56));
    if(keep===1)continue;
    const k=4*(j*240+i);
    for(let c=k;c<k+3;c++)rgba[c]=255-(255-rgba[c])*keep;
  }
- if(background>=360)ctx.putImageData(image,0,0);
- return canvas.toDataURL("image/png");
+ if(!core||solid/core<.90||background<360)return null;
+ ctx.putImageData(image,0,0);
+ return output.toDataURL("image/png");
 }
 
 export async function preview(img,valid){
