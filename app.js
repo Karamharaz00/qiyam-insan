@@ -241,7 +241,10 @@ function saveOpenView(){
   sessionStorage.setItem(openViewKey,JSON.stringify({email:b.email,page:ee,id,warehouse:me,familySection,archived:Ne,attendance:he}));
  }catch{}
 }
-let qiyamRetry=0;async function it(){const cached=!document.querySelector("nav [data-action=nav]")&&qiyamBoot();try{if(b=await ut(),!b||b.role==="none"||b.active===!1){try{localStorage.removeItem("qiyam-cache")}catch(e){}pe();return}await nt(),restoreOpenView(),oe(),resumeFamilyDraft(),_a()}catch(e){if((cached||document.querySelector("nav [data-action=nav]"))&&e.status!==401){N("النت ضعيف. بتشوف آخر نسخة اتحفظت، وهيتحدّث لوحده أول ما النت يرجع.");clearTimeout(qiyamRetry);qiyamRetry=setTimeout(it,15e3);return}pe(e.message)}}async function nn(){try{let e=await Bt();if(e&&["invite","recovery","magiclink"].includes(e.type)){en(e.type);return}}catch(e){pe(e.message);return}await it()}function oe(){var i;let e=tn();if(ee==="chat"&&e.includes("chat")&&C.querySelector("#chat-root")){window.qiyamChatMount&&window.qiyamChatMount();return}e.includes(ee)||(ee=e[0],z="");if(z&&(familyPage(ee)?E(z)?.kind!=="family"||registerOf(E(z))!==ee:ee==="campaigns"&&!E(z)))z="";let t=e.map(s=>'<button type="button" data-action="nav" data-key="'+s+'" data-leaf="'+Ka[s]+'"'+(s===ee?' aria-current="page"':"")+'><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+Va[s]+'"/></svg><span>'+da[s]+"</span></button>").join(""),a={home:workspace.dashboard,activity:activityPage,families:familyAreaPage,monthly:familyAreaPage,campaigns:Sn,warehouse:yn,donors:_n,volunteers:Ia,chat:()=>'<div id="chat-root" class="chat-root"><p class="chat-wait">لحظة…</p></div>',updates:Tn,access:Rn}[ee],n=((i=f("volunteer").find(s=>s.data.email===b.email))==null?void 0:i.data.name)||b.email;C.innerHTML='<div class="shell"><aside>'+$a()+'<nav aria-label="أقسام التطبيق">'+t+'</nav><div class="nav-foot">'+(v&&!R()?u("العودة للأدمن","demo-account","secondary small","admin@example.test"):"")+'<button type="button" class="account" data-action="account"><span class="avatar" aria-hidden="true">'+qiyamMeFace(n)+"</span><span><strong>"+m(n)+"</strong><small>"+m(va[b.role]||"")+'</small></span></button></div></aside><main class="main"><div class="top"><span class="crumb">'+da[ee]+'</span><span class="top-tools">'+(v?'<span class="demo">نسخة تجريبية \xB7 بيانات وهمية على الجهاز</span>':'<span class="sync" data-state="'+qe+'" title="'+Sa()+'"></span>'+u("تحديث","refresh","ghost small"))+"</span></div>"+a()+"</main></div>",workspace.navigation(),saveOpenView(),ee==="activity"&&R()&&loadActivity(C.querySelector("#activity-log"),S,R,m,v,f("volunteer"),demoLog,xe),mountTabs(C.querySelector("main.main"),ee==="volunteers"?"team":familyPage(ee)&&z?"family-"+z:"",Ze()?Ua:null,familyTab),qiyamChatBoot(),window.qiyamAfterRender&&!z&&window.qiyamAfterRender(ee)}
+let qiyamRetry=0;async function it(){const cached=!document.querySelector("nav [data-action=nav]")&&qiyamBoot();try{if(b=await ut(),!b||b.role==="none"||b.active===!1){try{localStorage.removeItem("qiyam-cache")}catch(e){}pe();return}await nt(),restoreOpenView(),oe(),resumeFamilyDraft(),_a()}catch(e){if((cached||document.querySelector("nav [data-action=nav]"))&&e.status!==401){N("النت ضعيف. بتشوف آخر نسخة اتحفظت، وهيتحدّث لوحده أول ما النت يرجع.");clearTimeout(qiyamRetry);qiyamRetry=setTimeout(it,15e3);return}pe(e.message)}}async function nn(){try{let e=await Bt();if(e&&["invite","recovery","magiclink"].includes(e.type)){en(e.type);return}}catch(e){pe(e.message);return}await it()}function oe(){var i;let e=tn();if(ee==="chat"&&e.includes("chat")&&C.querySelector("#chat-root")){window.qiyamChatMount&&window.qiyamChatMount();return}e.includes(ee)||(ee=e[0],z="");if(z&&(familyPage(ee)?E(z)?.kind!=="family"||registerOf(E(z))!==ee:ee==="campaigns"&&!E(z)))z="";let t=e.map(s=>'<button type="button" data-action="nav" data-key="'+s+'" data-leaf="'+Ka[s]+'"'+(s===ee?' aria-current="page"':"")+'><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+Va[s]+'"/></svg><span>'+da[s]+"</span></button>").join(""),a={home:workspace.dashboard,activity:activityPage,families:familyAreaPage,monthly:familyAreaPage,campaigns:Sn,warehouse:yn,donors:_n,volunteers:Ia,chat:()=>'<div id="chat-root" class="chat-root"><p class="chat-wait">لحظة…</p></div>',updates:Tn,access:Rn}[ee],n=((i=f("volunteer").find(s=>s.data.email===b.email))==null?void 0:i.data.name)||b.email;C.innerHTML='<div class="shell"><aside>'+$a()+'<nav aria-label="أقسام التطبيق">'+t+'</nav><div class="nav-foot">'+(v&&!R()?u("العودة للأدمن","demo-account","secondary small","admin@example.test"):"")+'<button type="button" class="account" data-action="account"><span class="avatar" aria-hidden="true">'+qiyamMeFace(n)+"</span><span><strong>"+m(n)+"</strong><small>"+m(va[b.role]||"")+'</small></span></button></div></aside><main class="main"><div class="top"><span class="crumb">'+da[ee]+'</span><span class="top-tools">'+(v?'<span class="demo">نسخة تجريبية \xB7 بيانات وهمية على الجهاز</span>':'<span class="sync" data-state="'+qe+'" title="'+Sa()+'"></span>'+u("تحديث","refresh","ghost small"))+"</span></div>"+a()+"</main></div>",workspace.navigation(),saveOpenView(),ee==="activity"&&R()&&loadActivity(C.querySelector("#activity-log"),S,R,m,v,f("volunteer"),demoLog,xe),mountTabs(C.querySelector("main.main"),ee==="volunteers"?"team":familyPage(ee)&&z?"family-"+z:"",Ze()?Ua:null,familyTab);
+ // Opening the file needs the same list as the documents tab. Load it once per view.
+ if(C.querySelector(".case-portrait")&&!C.querySelector("#group-docs")?.dataset.loaded)Ua();
+ qiyamChatBoot(),window.qiyamAfterRender&&!z&&window.qiyamAfterRender(ee)}
 let familyLimit=36,familySearchFrame,queue="";
 function resetFamilyFilters(){familyLimit=36;at=Se=Le=Xe=queue=""}
 let reviewAge=16;
@@ -345,9 +348,11 @@ function familyHeading(e){
  return `<div class="family-toolbar">${u(monthly?"رجوع للشهريات":"رجوع للأسر","family-back","secondary small")}
  ${Ze()?u("المستندات","family-documents","secondary small",e.id):""}
  ${le()?u("تعديل الملف","family-edit","small",e.id):""}</div>
- <header class="hero case-heading"><div class="case-title"><h1>${m(d.name)}</h1><span class="tag">${timeLeft(d,reviewAge)}</span></div>
+ <header class="hero case-heading"><div class="case-identity">
+ <div class="case-info"><div class="case-title"><h1>${m(d.name)}</h1><span class="tag">${timeLeft(d,reviewAge)}</span></div>
  <p>${qiyamKids(d.children?.length||0)} · ${monthly?"شهريات":"أسرنا"}</p>
- ${d.archived?'<span class="tag">مؤرشفة</span>':""}${cn(d)}</header>`;
+ ${d.archived?'<span class="tag">مؤرشفة</span>':""}${cn(d)}</div>
+ ${Ze()?'<div class="case-portrait"></div>':""}</div></header>`;
 }
 function familyPeers(row){
  if(!R()||!Ze()||!row?.data?.name)return [];
@@ -416,25 +421,62 @@ function familyTab(part,panel){
  host.after(more);
  append();
 }
+async function showGuardianPhoto(slot,familyId,docs,valid){
+ if(!slot)return;
+ const photo=docs.filter(doc=>doc.type==="photo").pop();
+ if(!photo){
+   slot.innerHTML='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="24" cy="16" r="8"/><path d="M8 41a16 14 0 0 1 32 0"/></svg><span>بدون صورة</span>';
+   return;
+ }
+ let file;
+ try{
+   file=await gt(familyId,photo.name);
+   if(!valid())return;
+   if(!file.image)throw Error("تعذر عرض الصورة");
+   const img=new Image();
+   img.alt="صورة الأم أو ولي الأمر";
+   img.src=file.url;
+   await img.decode();
+   if(!valid())return;
+   const button=document.createElement("button");
+   button.type="button";
+   button.dataset.action="document-open";
+   button.dataset.key=photo.name;
+   button.setAttribute("aria-label","تكبير صورة الأم أو ولي الأمر");
+   button.append(img);
+   slot.replaceChildren(button);
+ }catch{
+   if(valid())portraitRetry(slot,familyId);
+ }finally{
+   if(file)URL.revokeObjectURL(file.url);
+ }
+}
+function portraitRetry(slot,id){
+ if(slot)slot.innerHTML='<button type="button" data-action="documents-reload" data-key="'+m(id)+'" aria-label="إعادة تحميل صورة الأم أو ولي الأمر">تعذّر التحميل<br>جرّب تاني</button>';
+}
 let documentRequest=0;
 async function Ua(){
  const t=E(z),e=C.querySelector("#documents"),user=b?.email;
  if(!Ze()||!e||t?.kind!=="family")return;
  const run=++documentRequest,valid=()=>e.isConnected&&run===documentRequest&&user===b?.email&&Ze()&&z===t.id;
  const panel=e.closest(".tab-content"),tab=C.querySelector("#tab-docs");
+ const slot=C.querySelector(".case-portrait");
+ if(slot)slot.textContent="تحميل…";
+ if(panel)panel.dataset.loaded="true";
  e.setAttribute("aria-busy","true");
  e.textContent="جاري مراجعة مستندات السجل…";
  if(tab)tab.textContent="المستندات";
  try{
  const a=(await Ge(t.id)).map(We);
  if(!valid())return;
- if(panel)panel.dataset.loaded="true";
+ void showGuardianPhoto(slot,t.id,a,valid);
  if(tab)tab.textContent="المستندات ("+y(a.length)+")";
  const total=a.length?"المستندات المحفوظة في السجل · "+y(a.length):v?"دي نسخة تجريبية من غير مستندات حقيقية.":"مفيش مستندات ظاهرة لحسابك في السجل ده. راجع السجل والصلاحيات قبل إعادة الرفع.";
  const n=t.data.children||[],i=[{label:"صورة شخصية لولي الأمر",types:["photo"],uploads:[["رفع الصورة","photo"]]},{label:"بطاقة ولي الأمر",types:["card","cardfront","cardback"],uploads:[["رفع الوجه","cardfront"],["رفع الظهر","cardback"]]},{label:"شهادة وفاة الأب",types:["death"],uploads:[["رفع الشهادة","death"]]},...n.map((r,o)=>({label:"شهادة ميلاد \xB7 "+r.name,types:["birth"],child:r.id||"unassigned-"+o,uploads:[["رفع الشهادة","birth:"+o]]})),{label:"مستندات إضافية وأوراق قديمة",types:["other","birth"],uploads:[["رفع مستند باسمه","other"]],remaining:!0}],s=new Set;
  e.innerHTML='<div class="file-summary">'+m(total)+'</div><div class="document-grid">'+i.map(r=>{let o=a.filter(d=>!s.has(d.name)&&(r.remaining||r.types.includes(d.type)&&(d.child===r.child||!r.child)));return o.forEach(d=>s.add(d.name)),'<section class="document-group">'+I(r.label,o.length?y(o.length)+" مستند":"لسه مفيش ملف")+(Qe()?U(...r.uploads.map(([d,l])=>u(d,"document-add","secondary small",l))):"")+(o.length?B(o,d=>I(d.title,d.extension.toUpperCase(),U(u("عرض","document-open","secondary small",d.name),Qe()&&u("حذف","document-delete","danger small",d.name)))):"")+"</section>"}).join("")+"</div>"+(n.length||!le()?"":'<p class="subtle docs-hint">شهادة الميلاد بتظهر لكل طفل بعد ما تضيف الأطفال من \xABتعديل البيانات\xBB.</p>')}catch(error){
  if(!valid())return;
  if(panel)delete panel.dataset.loaded;
+ portraitRetry(slot,t.id);
  e.innerHTML='<div class="file-warning"><b>تعذّر تحميل قائمة المستندات</b><p>'+m(documentError(error))+'</p>'+u("إعادة المحاولة","documents-reload","secondary small",t.id)+'</div>';
  }finally{if(valid())e.removeAttribute("aria-busy")}
 }
