@@ -1,6 +1,8 @@
 // شات الفريق: نص + استيكرات + فويس + صور. خفيف: بيرسم الرسائل الجديدة بس، والملفات بتتحمّل لما تتفتح.
 import {setupReactions,hydrateReactions,reactionBar,messageMenu,showReactions,chatPeople} from './chat-reactions.js';
 import {callHeader,installCalls,bindCalls,pickCall,isCalling,refreshCalls} from './team-calls.js';
+// Volunteers see names only: the sender's email is never requested from the server.
+const CHAT_COLUMNS='id,sender,sender_name,sender_avatar,kind,body,media,duration,reply_to,created_at,deleted_at,mentions';
 const STICKERS=[
  ['🤲','جزاك الله خيرًا'],['👍','تمام'],['❤️','ربنا يكرمك'],['🙏','شكرًا'],
  ['🚗','في الطريق'],['📍','وصلت'],['✅','خلصت'],['📦','الشنط جاهزة'],
@@ -30,11 +32,11 @@ const demoAll=()=>{try{return JSON.parse(localStorage.getItem(demoKey)||'[]')}ca
 function demoSave(list){try{localStorage.setItem(demoKey,JSON.stringify(list.slice(-300)))}catch{app.notify('مساحة التخزين التجريبية امتلت.')}}
 async function fetchPage(before){
  if(app.demo){const all=demoAll().filter(m=>!before||m.created_at<before);return all.slice(-PAGE).reverse()}
- return await app.request('/rest/v1/chat_messages?select=*&order=created_at.desc&limit='+PAGE+(before?'&created_at=lt.'+encodeURIComponent(before):''))||[];
+ return await app.request('/rest/v1/chat_messages?select='+CHAT_COLUMNS+'&order=created_at.desc&limit='+PAGE+(before?'&created_at=lt.'+encodeURIComponent(before):''))||[];
 }
 async function fetchSince(after){
  if(app.demo)return demoAll().filter(m=>m.created_at>after);
- return await app.request('/rest/v1/chat_messages?select=*&order=created_at.asc&limit=100&created_at=gt.'+encodeURIComponent(after))||[];
+ return await app.request('/rest/v1/chat_messages?select='+CHAT_COLUMNS+'&order=created_at.asc&limit=100&created_at=gt.'+encodeURIComponent(after))||[];
 }
 async function insert(row){
  if(app.demo){const v=app.viewer()||{},vol=app.records('volunteer').find(x=>x.data.email===v.email);
@@ -324,7 +326,7 @@ async function jumpTo(id){
  }
  if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1500);return}
  try{
-   const message=app.demo?demoAll().find(m=>m.id===id):(await app.request('/rest/v1/chat_messages?select=*&id=eq.'+encodeURIComponent(id)))[0];
+   const message=app.demo?demoAll().find(m=>m.id===id):(await app.request('/rest/v1/chat_messages?select='+CHAT_COLUMNS+'&id=eq.'+encodeURIComponent(id)))[0];
    if(owner!==me()||host!==root)return;
    if(!message||message.deleted_at){app.notify('الرسالة الأصلية مش متاحة.');return}
    const d=document.createElement('dialog');d.className='qi-picker original-message';

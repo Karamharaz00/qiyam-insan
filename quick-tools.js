@@ -33,7 +33,7 @@ function attention(){
 
 function afterRender(page){
  const main=document.querySelector('main.main');if(!main||!app())return;
- if(page==='home'){const day=main.querySelector('.dashboard-overview');if(day&&!main.querySelector('.attention'))day.insertAdjacentHTML('afterend',attention())}
+ if(page==='home'){const day=main.querySelector('.dashboard-overview');if(day&&!main.querySelector('.attention'))day.insertAdjacentHTML('beforebegin',attention())}
 }
 document.addEventListener('click',async e=>{
  if(e.target.closest('[data-avatar-change]')){e.preventDefault();if(!window.qiyamChangeAvatar){const m=await import('./team-chat.js');m.installChat(app())}window.qiyamChangeAvatar&&window.qiyamChangeAvatar();return}

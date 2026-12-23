@@ -325,4 +325,4 @@
 .stock-line:has(.stock-grip)>details>summary{padding-inline-start:30px}
 .stock-line details[open]>summary{background:var(--sunken)}
 @media(hover:hover){.stock-line>details>summary:hover{background:var(--sunken)}}
-@media(min-width:900px){.stock-lines{display:grid;grid-template-columns:1fr 1fr}.stock-line{border-inline-end:1px solid var(--line)}.stock-line:nth-child(2n){border-inline-end:0}}
+@media(min-width:900px){.stock-line .sl-body{max-width:46rem}}

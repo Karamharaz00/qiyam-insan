@@ -123,7 +123,7 @@ function compose(source,result){
  }
  if(!core||solid/core<.90||background<360)return null;
  ctx.putImageData(image,0,0);
- return output.toDataURL("image/png");
+ return output.toDataURL("image/webp",.85);
 }
 
 export async function preview(img,valid){
