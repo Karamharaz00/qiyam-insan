@@ -1,6 +1,6 @@
 import {demand,issuedQty,calculate,issueDialog,checkAmount,round3} from './distribution.js';
 import {timeLeft,ageDetails,today} from './family-age.js';
-import {header,meters,familyRow,familyActions,gaps,latestByFamily,campaignRow,campaignView} from './flows.js';
+import {header,meters,familyRow,familyLine,familyActions,gaps,latestByFamily,campaignRow,campaignView} from './flows.js';
 import {paymentParts,moneyEntries,moneyStats} from './ledger.js';
 import './form-assist.js';
 import './back-nav.js';
@@ -248,6 +248,18 @@ let qiyamRetry=0;async function it(){const cached=!document.querySelector("nav [
 let familyLimit=36,familySearchFrame,queue="";
 function resetFamilyFilters(){familyLimit=36;at=Se=Le=Xe=queue=""}
 let reviewAge=16;
+let familyView=(()=>{try{return localStorage.getItem("qiyam-family-view")||"list"}catch{return "list"}})();
+function familyViewSwitch(){
+ return '<span class="view-switch" role="group" aria-label="شكل العرض">'+[["list","قائمة"],["cards","بطاقات"]].map(([k,t])=>'<button type="button" data-action="family-view" data-key="'+k+'" aria-pressed="'+(familyView===k)+'">'+t+'</button>').join("")+'</span>';
+}
+function familyPhone(value){
+ const number=searchKey(String(value??"").trim()).replace(/[\s().\u200e\u200f-]/g,"").replace(/^00/,"+");
+ return /^\+?[0-9]{7,15}$/.test(number)?"tel:"+number:"";
+}
+function familyPlace(d){
+ const area=d.region?E(d.region)?.data?.name:"";
+ return area||String(d.address||"").split(/[،,]/)[0].trim().slice(0,28);
+}
 function sn(){
  const q=searchKey(at);
  const rows=familyRows().filter(({data:d})=>!!d.archived===Ne&&familyMatches(d,q));
@@ -269,10 +281,13 @@ function we(){
  const presets=meters("queue",[["","الكل",found.length],["dates","راجع الميلاد",groups.dates.length,"sand"],["gap","بيانات ناقصة",groups.gap.length]],queue);
  const results=`<div class="flow-results" role="status"><span>النتائج ${y(rows.length)} · الأطفال ${y(rows.reduce((n,r)=>n+(r.data.children?.length||0),0))}</span>
  ${filtered?u("مسح الكل","family-clear","ghost small"):""}
- ${R()?u(Ne?"رجوع للنشطة":"الأرشيف","archive-toggle","ghost small"):""}</div>`;
- const list=rows.slice(0,familyLimit).map(r=>familyRow(r,reviewAge,date,qiyamKids(r.data.children?.length||0),familyContact(r.data.mobile||r.data.whatsapp),queue==="gap",Ze())).join("");
- const more=rows.length>familyLimit?u("عرض المزيد","family-more","secondary wide"):"";
- return presets+results+(rows.length?'<div class="flow-grid">'+list+'</div>'+more:ce(filtered?"مفيش نتيجة. جرّب مسح الفلاتر.":Ne?"الأرشيف فاضي.":"مفيش أسر في الكشف ده لسه."));
+ ${R()?u(Ne?"رجوع للنشطة":"الأرشيف","archive-toggle","ghost small"):""}${familyViewSwitch()}</div>`;
+ const lines=familyView==="list";
+ const list=rows.slice(0,familyLimit).map(r=>lines
+  ?familyLine(r,reviewAge,date,qiyamKids(r.data.children?.length||0),familyPhone(r.data.mobile||r.data.whatsapp),Ze(),familyPlace(r.data),queue==="gap")
+  :familyRow(r,reviewAge,date,qiyamKids(r.data.children?.length||0),familyContact(r.data.mobile||r.data.whatsapp),queue==="gap",Ze())).join("");
+ const more=rows.length>familyLimit?u("عرض المزيد ("+y(rows.length-familyLimit)+")","family-more","secondary wide"):"";
+ return presets+results+(rows.length?'<div class="'+(lines?"family-lines":"flow-grid")+'">'+list+'</div>'+more:ce(filtered?"مفيش نتيجة. جرّب مسح الفلاتر.":Ne?"الأرشيف فاضي.":"مفيش أسر في الكشف ده لسه."));
 }
 function on(){
  const row=E(z);
@@ -283,8 +298,8 @@ function on(){
  const toolbar=`<div class="quantity-filters" role="group" aria-label="فلترة الأسر">
  <input id="family-search" type="search" aria-label="بحث بالاسم أو الموبايل أو العنوان أو اسم طفل" placeholder="اسم أو تليفون أو عنوان" value="${m(at)}">
  <select id="family-sort" aria-label="ترتيب">${Me([["name","الاسم أ – ي"],["age","الأقرب للمراجعة"]],et)}</select></div>`;
- const ages=`<div class="age-settings"><span>المتبقي لأصغر طفل حتى سن</span>${[16,18].map(v=>`<button type="button" aria-pressed="${v===reviewAge}" data-action="review-age" data-key="${v}">${y(v)}</button>`).join("")}</div>`;
- return header("families",Ne?familyTitle():ee==="monthly"?"كشف الشهريات":"الأسر",y(active.length)+" أسرة · المدة تقديرية بالسنوات",add)+toolbar+ages+
+ const ages=`<div class="age-settings" title="المدة المتبقية محسوبة لحد ما أصغر طفل يوصل السن ده"><span>حساب المدة لحد سن</span>${[16,18].map(v=>`<button type="button" aria-pressed="${v===reviewAge}" data-action="review-age" data-key="${v}">${y(v)}</button>`).join("")}</div>`;
+ return header("families",Ne?familyTitle():ee==="monthly"?"كشف الشهريات":"الأسر",y(active.length)+" أسرة",add)+toolbar+ages+
   '<select name="queue" hidden aria-label="مجموعة الأسر">'+Me([["","الكل"],["dates","راجع الميلاد"],["gap","بيانات ناقصة"]],queue)+'</select>'+
   '<section id="family-list" aria-label="قائمة الأسر">'+we()+'</section>';
 }
@@ -1046,7 +1061,7 @@ function backToList(){
 }async function Fn(){let e=E(he),t=[...C.querySelectorAll(".attendance-card")].filter(i=>i.querySelector(".attendance-select").checked);if(!t.length){N("حدّد المتطوعين الأول.");return}if(!confirm("تسجيل الغياب لـ "+y(t.length)+" متطوع؟ هيتحدّث الحضور المسجّل للمحددين."))return;let a=f("attendance").filter(i=>i.data.day===e.id),n=t.map(i=>{let s=i.dataset.person,r=a.find(o=>o.data.volunteer===s);return{id:(r==null?void 0:r.id)||crypto.randomUUID(),revision:(r==null?void 0:r.revision)||0,data:{day:e.id,date:e.data.date,volunteer:s,status:"absent",notes:i.querySelector(".attendance-note").value.trim(),...(r==null?void 0:r.data.status)==="absent"&&r.data.waived?{waived:!0}:{}}}});await Zt(n),await V("تم تسجيل الغياب للمحددين.")}function Bn(e){let t=C.querySelector("#attendance-all"),a=[...C.querySelectorAll(".attendance-select")];e===t&&a.forEach(i=>i.checked=t.checked);let n=a.filter(i=>i.checked).length;t.checked=n===a.length,t.indeterminate=n>0&&n<a.length}document.body.addEventListener("click",async e=>{var s,r;let t=e.target.closest("button[data-action]");if(!t||t.disabled)return;let{action:a,key:n}=t.dataset,i=E(n);try{switch(a){case"search-open":{const [dest,id]=n.split("|");if(!tn().includes(dest))break;if(familyPage(dest)){if(E(id)?.kind!=="family")break;switchRegister(registerOf(E(id)));ee=registerOf(E(id))}else ee=dest;z=id;if(dest==="warehouse"){me="products";workspace.findStock(E(id)?.data.name||"")}oe();if(!["warehouse","families","monthly","campaigns"].includes(dest)){const row=E(id);if(row)C.querySelector(".hero")?.insertAdjacentHTML("afterend",T("نتيجة البحث",I(row.data.name,[row.data.mobile,row.data.place,row.data.notes].filter(Boolean).join(" · "))))}break}case"family-section":{if(!familyPage(n)||!mayViewFamilies())break;switchRegister(n);ee=n}wt();break;case"nav":if(n!=="campaigns")eventFilters={};if(familyPage(n))switchRegister(n);ee=n,wt();break;case"logout":{resetFamilyFilters();workspace.findStock("");eventFilters={};window.dispatchEvent(new Event("qi-chat-exit"));pendingOpenView=null;try{sessionStorage.removeItem(openViewKey)}catch{}const prefix="family-draft-files:"+b.email+":";void Fe("readwrite",db=>{const cursor=db.openCursor();cursor.onsuccess=()=>{const row=cursor.result;if(!row)return;if(String(row.key).startsWith(prefix))row.delete();row.continue()};return cursor}).catch(()=>{});}familyResumeAccount="";L.close();try{await Vt()}finally{se=[],xe=[],b=null,z="",clearInterval(xt),pe()}break;case"refresh":await qa(),N("البيانات محدّثة.");break;case"forgot":Xa();break;case"back-login":pe();break;case"account":ba();break;case"change-password":On();break;case"copy-link":try{await navigator.clipboard.writeText(n),N("اتنسخت الرسالة. الصقها في واتساب.")}catch(o){(s=L.querySelector(".share-text"))==null||s.select(),N("حدّد اللينك وانسخه يدويًا.")}break;case"member-link":await Aa(n);break;case"drive-backfill":{t.disabled=!0;let o=0,d=0;try{for(let l=0;l<20;l++){let c=await Je("backfill");if((c==null?void 0:c.error)==="drive_not_configured")throw Error("ربط درايف لسه ما اكتملش.");if(o+=c.copied||0,d+=c.failed||0,N("اتنسخ "+y(o)+" مستند لحد دلوقتي\u2026"),!c.remaining||!c.copied)break}await V(d?"اتنسخ "+y(o)+" مستند، و"+y(d)+" ماتنسخوش. جرّب تاني بعد شوية.":o?"تم نسخ "+y(o)+" مستند لدرايف.":"كل المستندات متنسخة على درايف بالفعل.")}finally{t.disabled=!1}break}case"member-suspend":confirm("إيقاف دخول "+n+"؟ هيتقفل حسابه فورًا على كل الأجهزة، وصلاحياته تفضل محفوظة لو رجّعته.")&&(await ve("suspend",{email:n}),await V("تم إيقاف الدخول."));break;case"member-resume":await ve("resume",{email:n}),await V("تم تفعيل الدخول تاني.");break;case"close":L.close();break;case"archive-toggle":if(!R())break;Ne=!Ne;resetFamilyFilters();oe();window.scrollTo(0,0);break;case"family-documents":showFamilyDocs(i);break;
 case"related-docs":showFamilyDocs(i,true);break;
 case"documents-reload":if(Ze()&&i?.kind==="family"&&i.id===z)await Ua();break;
-case"family-open":case"campaign-open":zn(n);break;case"review-age":if(n==="16"||n==="18"){reviewAge=Number(n);oe()}break;case"family-clear":resetFamilyFilters();et="name";oe();C.querySelector("#family-search")?.focus({preventScroll:true});break;case"family-more":familyLimit+=36;C.querySelector("#family-list").innerHTML=we();break;case"family-back":case"campaign-back":eventFilters={};backToList();break;case"family-edit":if(le())openFamilyEditor(i);break;case"family-archive":{
+case"family-open":case"campaign-open":zn(n);break;case"family-view":if(n==="list"||n==="cards"){familyView=n;try{localStorage.setItem("qiyam-family-view",n)}catch{}C.querySelector("#family-list").innerHTML=we()}break;case"review-age":if(n==="16"||n==="18"){reviewAge=Number(n);oe()}break;case"family-clear":resetFamilyFilters();et="name";oe();C.querySelector("#family-search")?.focus({preventScroll:true});break;case"family-more":familyLimit+=36;C.querySelector("#family-list").innerHTML=we();break;case"family-back":case"campaign-back":eventFilters={};backToList();break;case"family-edit":if(le())openFamilyEditor(i);break;case"family-archive":{
  if(!R()||i?.kind!=="family")break;
  const archived=!i.data.archived;
  if(!confirm(archived?"أرشفة أسرة "+i.data.name+"؟ تقدر تسترجعها من الأسر المؤرشفة.":"استرجاع أسرة "+i.data.name+" للقائمة النشطة؟"))break;

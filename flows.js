@@ -63,6 +63,19 @@ export function familyRow(row,limit,date,count,contact,review,docs){
    ${review&&missing.length?`<span class="flow-gap">${glyph('alert')}ناقص ${esc(missing.map(v=>v[1]).join('، '))}</span>`:''}</button>
    <footer>${contact||'<span>التليفون غير مسجّل</span>'}${docs?button('المستندات','family-documents',row.id,'soft','notes'):button('فتح الملف','family-open',row.id,'soft')}</footer></article>`;
 }
+const urgency={'4':['عاجل','hot'],'3':['عالي','hot'],'2':['متابعة','warm'],'1':['مستقر','calm']};
+const initials=name=>{const parts=String(name||'').replace(/^(?:أم|ام)\s+/,'').trim().split(/\s+/);return esc((parts[0]||'؟').slice(0,1)+(parts[1]?parts[1].slice(0,1):''))};
+// One dense line per family: what a volunteer needs to find a family and act, without opening it.
+export function familyLine(row,limit,date,count,phone,docs,place,review){
+ const d=row.data,missing=gaps(d),flag=urgency[String(d.priority||'')];
+ const meta=[count,place].filter(Boolean).map(esc).join(' · ');
+ const call=phone?`<a class="line-call" href="${esc(phone)}" aria-label="اتصال بأسرة ${esc(d.name||'')}"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></a>`:'';
+ return `<article class="family-line${flag?' '+flag[1]:''}"><button type="button" class="flow-family" data-action="family-open" data-key="${esc(row.id)}">
+   ${docs?'<guardian-thumbnail class="line-face"><span>'+initials(d.name)+'</span></guardian-thumbnail>':'<span class="line-face"><span>'+initials(d.name)+'</span></span>'}
+   <span class="line-main"><span class="line-top"><strong>${esc(d.name||'بدون اسم')}</strong><span class="until">${timeLeft(d,limit,date)}</span></span><span class="line-meta">${flag&&flag[1]!=='calm'?`<span class="line-flag">${flag[0]}</span>`:''}${d.trousseau==='yes'?'<span class="line-flag soft">شوار</span>':''}<span>${meta}</span></span>
+   ${review&&missing.length?`<span class="line-gap">ناقص ${esc(missing.map(v=>v[1]).join('، '))}</span>`:''}</span>
+ </button>${call}</article>`;
+}
 export function familyActions(row,edit,follow,latestAid,lastNote){
  const missing=gaps(row.data);
  const canAct=!row.data.archived;
@@ -94,21 +107,31 @@ function transferButtons(item){
  const key=item.event+'|'+item.id;
  return `<span class="issue-btn">${item.toIssue>0&&item.warehouse>0?button(item.missing?'صرف جزئي':'صرف','issue-goods',key):''}${item.issued?button('إرجاع','return-goods',key,'soft'):''}</span>`;
 }
+// Compact stock line: the name, how much is here against what is needed, and one tap to change the count.
+// Everything else (events, price, editing) opens under the line.
 export function stockRow(row,amount,unit,manual,edit,linked){
  const d=row.data,{target,remaining,paid,missing}=stockMetrics(d,amount);
  const qty=n=>num(n)+' '+esc(unit),id=esc(row.id);
+ const tone=!amount&&remaining?'out':missing?'low':'ok';
  const status=target&&!remaining?'تم الصرف':missing?'ناقص '+qty(missing):!amount?(d.everAvailable?'نفد':'غير متوفر'):target?'مكتمل':'متوفر';
  const caption=d.packUnit==='كرتونة'?num(d.quantity)+' كرتونة × '+qty(d.packSize):'';
  const price=priced(d)?money(d.unitPrice)+' / '+esc(unit):'بدون سعر';
- const extras=[caption,priced(d)?'قيمة المخزون '+money(d.unitPrice*amount):'',].filter(Boolean);
- return `<article class="flow-stock ${!amount&&remaining?'out':missing?'low':'ok'}" data-stock="${id}">
-  <div class="flow-row-title">${manual?'<button type="button" class="grip stock-grip" aria-label="تحريك الصنف بالسحب أو بالأسهم">↕</button>':''}<strong>${esc(d.name)}</strong><span class="flow-pill">${status}</span></div>
-  <div class="stock-numbers"><span>الموجود<b>${qty(amount)}</b></span><span>المطلوب<b>${target?qty(target):'—'}</b></span><span>${missing?'العجز':'الفائض'}<b>${target?qty(Math.abs(round3(amount-remaining))):'—'}</b></span></div>
-  ${paid?`<p class="portion-note">من المطلوب صُرف ${qty(paid)} · متبقي للصرف ${qty(remaining)}</p>`:""}
-  ${d.portion&&d.basis!=='total'?`<p class="portion-note">${qty(d.portion)} ${portionLabel(d.basis)} × ${num(d.recipients)}</p>`:''}
-  ${linked.map(({event,item})=>`<div class="linked-line"><span>${esc(event.data.name)}<small>${transferText(item)}</small></span>${edit?transferButtons(item):''}</div>`).join('')}
-  <footer><details><summary>${price} <span>· تفاصيل</span></summary><div>${extras.join('<br>')||'لا توجد تفاصيل إضافية'}${edit?button('تعديل بيانات الصنف','warehouse-edit',row.id,'soft','edit'):''}</div></details>
-  ${edit?button('تعديل الكمية','stock-count-edit',row.id,'soft','stock'):''}</footer>
+ const extras=[caption,priced(d)?'قيمة المخزون '+money(d.unitPrice*amount):''].filter(Boolean);
+ const pending=linked.filter(({item})=>item.toIssue>0).length;
+ const sub=target?`${qty(amount)} <span>من ${qty(remaining||target)}</span>`:qty(amount);
+ return `<article class="flow-stock stock-line ${tone}" data-stock="${id}">
+  ${manual?'<button type="button" class="grip stock-grip" aria-label="تحريك الصنف بالسحب أو بالأسهم">↕</button>':''}
+  <details><summary><span class="sl-main"><span class="sl-top"><strong>${esc(d.name)}</strong><span class="flow-pill">${status}</span></span><span class="sl-sub">${sub}${pending?`<em>${pending===1?'فعالية مستنية صرف':num(pending)+(pending<=10?' فعاليات':' فعالية')+' مستنية صرف'}</em>`:''}</span></span></summary>
+  <div class="sl-body">
+   <div class="stock-numbers"><span>الموجود<b>${qty(amount)}</b></span><span>المطلوب<b>${target?qty(target):'—'}</b></span><span>${missing?'العجز':'الفائض'}<b>${target?qty(Math.abs(round3(amount-remaining))):'—'}</b></span></div>
+   ${paid?`<p class="portion-note">من المطلوب صُرف ${qty(paid)} · متبقي للصرف ${qty(remaining)}</p>`:''}
+   ${d.portion&&d.basis!=='total'?`<p class="portion-note">${qty(d.portion)} ${portionLabel(d.basis)} × ${num(d.recipients)}</p>`:''}
+   ${linked.map(({event,item})=>`<div class="linked-line"><span>${esc(event.data.name)}<small>${transferText(item)}</small></span>${edit?transferButtons(item):''}</div>`).join('')}
+   <p class="sl-extra">${[price,...extras].join(' · ')}</p>
+   ${edit?`<div class="flow-actions">${button('تعديل بيانات الصنف','warehouse-edit',row.id,'soft','edit')}</div>`:''}
+  </div></details>
+  ${edit?`<button type="button" class="sl-adjust" data-action="stock-count-edit" data-key="${id}" aria-label="حركة ${esc(d.name)}: وارد أو صرف">${glyph('stock')}<span>حركة</span></button>`:''}
+  ${target?bar(amount,remaining||target):''}
  </article>`;
 }
 export function adjusted(total,change,mode,packed){

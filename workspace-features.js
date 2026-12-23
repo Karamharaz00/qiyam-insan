@@ -13,7 +13,7 @@ function stockCards(){
     links.get(item.catalog).push({event,item});
  }
  if(!rows.length)return '<div class="flow-empty">مفيش أصناف مطابقة.</div>';
- return '<div class="flow-grid">'+rows.map(r=>stockRow(r,stockQuantity(r.data),stockUnit(r.data),stockSort==='manual',editStock(),links.get(r.id)||[])).join('')+'</div>';
+ return '<div class="stock-lines">'+rows.map(r=>stockRow(r,stockQuantity(r.data),stockUnit(r.data),stockSort==='manual',editStock(),links.get(r.id)||[])).join('')+'</div>';
 }
 function syncWarehouse(form){
   const packed=form.elements.packUnit.value==='كرتونة';
