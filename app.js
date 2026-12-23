@@ -1,6 +1,6 @@
 import {demand,issuedQty,calculate,issueDialog,checkAmount,round3} from './distribution.js';
 import {timeLeft,ageDetails,today} from './family-age.js';
-import {header,meters,familyRow,familyActions,gaps,latestByFamily,campaignRow,campaignView} from './flows.js';
+import {header,meters,familyCard,familyActions,gaps,latestByFamily,campaignRow,campaignView} from './flows.js';
 import {paymentParts,moneyEntries,moneyStats} from './ledger.js';
 import './form-assist.js';
 import './back-nav.js';
@@ -16,12 +16,12 @@ import {mountTabs,openTarget} from './list-controls.js';
 const directoryIndex=directory(()=>se);
 function initialPage(){
  const page=new URLSearchParams(location.search).get("tab");
- return ["monthly","families","updates"].includes(page)?page:"home";
+ return ["monthly","bags","families","updates"].includes(page)?page:"home";
 }
 let registerSnapshot,registerLists;
 function familyRows(page=ee){
  if(registerSnapshot!==se){
-  registerLists={families:[],monthly:[]};
+  registerLists={families:[],monthly:[],bags:[]};
   for(const row of directoryIndex.records("family"))registerLists[registerOf(row)].push(row);
   registerSnapshot=se;
  }
@@ -30,7 +30,7 @@ function familyRows(page=ee){
 function allFamilies(){return directoryIndex.records("family")}
 function sectionRecords(kind){
  if(kind==="family")return familyRows("families");
- if(kind==="monthly")return familyRows("monthly");
+ if(kind==="monthly"||kind==="bags")return familyRows(kind);
  return directoryIndex.records(kind);
 }
 function partPanel(part,title,body,actions=""){
@@ -174,22 +174,37 @@ function offerRestore(id,revision,email){
    }catch(error){N(error.message)}
  };
 }
-function N(e){yt.textContent=e,yt.classList.add("visible"),clearTimeout(la),la=setTimeout(()=>yt.classList.remove("visible"),3500)}function Ye(e){window.dispatchEvent(new Event('qi-chat-exit'));C.innerHTML='<main class="gate"><section class="gate-art" aria-hidden="true">'+ka()+'</section><section class="gate-card"><img class="gate-logo" src="logo.webp" alt="قيم إنسان" width="200" height="245">'+e+"</section></main>"}function Dt(e,t){var a;(a=C.querySelector("#"+e))==null||a.addEventListener("submit",async n=>{n.preventDefault();let i=n.target,s=i.querySelector("[type=submit]"),r=i.querySelector(".error");s.disabled=!0,r.textContent="";try{await t(new FormData(i),i)}catch(o){r.textContent=o.message}finally{s.disabled=!1}})}function pe(e=""){if((b==null?void 0:b.role)==="none"||(b==null?void 0:b.active)===!1){Ye('<h1>الحساب ده مش مفعّل</h1><p class="gate-note">'+m(b.email)+" لسه ملوش صلاحية دخول أو الأدمن أوقفه. كلّم مسؤول الفريق.</p>"+u("خروج","logout","secondary wide"));return}Ye('<h1>أهلًا بيك في الفريق</h1><p class="gate-note">ادخل بالإيميل اللي الأدمن ضافه لك.</p><form id="login" class="gate-form">'+g("email","الإيميل","","email",'required autocomplete="username" dir="ltr" inputmode="email"')+g("password","كلمة السر","","password",'required autocomplete="current-password" dir="ltr"')+'<button class="btn wide" type="submit">دخول</button><div class="error" role="alert">'+m(e)+'</div></form><button type="button" class="link-button" data-action="forgot">نسيت كلمة السر؟</button>'),Dt("login",async a=>{await Ft(String(a.get("email")).trim().toLowerCase(),a.get("password")),await it()})}function Xa(){Ye('<h1>نسيت كلمة السر</h1><p class="gate-note">اكتب إيميلك وهيوصلك لينك تغيّر بيه كلمة السر. لو ماوصلش خلال دقايق، اطلب من الأدمن \xABلينك دخول جديد\xBB يبعته لك على واتساب.</p><form id="forgot" class="gate-form">'+g("email","الإيميل","","email",'required autocomplete="username" dir="ltr" inputmode="email"')+'<button class="btn wide" type="submit">ابعت اللينك</button><div class="error" role="alert"></div></form><button type="button" class="link-button" data-action="back-login">رجوع لتسجيل الدخول</button>'),Dt("forgot",async(e,t)=>{await Ht(String(e.get("email")).trim().toLowerCase()),t.outerHTML='<p class="gate-done">لو الإيميل ده مسجّل في الفريق، هيوصله لينك تغيير كلمة السر. افتح اللينك من نفس الموبايل.</p>'})}function en(e){Ye("<h1>"+(e==="invite"?"أهلًا بيك! اختار كلمة السر":"اختار كلمة سر جديدة")+'</h1><p class="gate-note">'+m(Jt())+'<br>كلمة السر دي هتدخل بيها بعد كده من أي موبايل.</p><form id="new-password" class="gate-form">'+g("password","كلمة السر الجديدة","","password",'required minlength="8" autocomplete="new-password" dir="ltr"')+g("confirm","اكتبها تاني","","password",'required minlength="8" autocomplete="new-password" dir="ltr"')+'<button class="btn wide" type="submit">حفظ والدخول</button><div class="error" role="alert"></div></form>'),Dt("new-password",async a=>{let n=String(a.get("password"));if(n.length<8)throw Error("كلمة السر لازم تكون ٨ حروف أو أرقام على الأقل.");if(n!==a.get("confirm"))throw Error("كلمتين السر مش زي بعض.");await ct(n),await it(),N("تم حفظ كلمة السر.")})}const familyPage=page=>page==="families"||page==="monthly";
-const registerOf=row=>row?.data?.familyRegister==="monthly"?"monthly":"families";
+function N(e){yt.textContent=e,yt.classList.add("visible"),clearTimeout(la),la=setTimeout(()=>yt.classList.remove("visible"),3500)}function Ye(e){window.dispatchEvent(new Event('qi-chat-exit'));C.innerHTML='<main class="gate"><section class="gate-art" aria-hidden="true">'+ka()+'</section><section class="gate-card"><img class="gate-logo" src="logo.webp" alt="قيم إنسان" width="200" height="245">'+e+"</section></main>"}function Dt(e,t){var a;(a=C.querySelector("#"+e))==null||a.addEventListener("submit",async n=>{n.preventDefault();let i=n.target,s=i.querySelector("[type=submit]"),r=i.querySelector(".error");s.disabled=!0,r.textContent="";try{await t(new FormData(i),i)}catch(o){r.textContent=o.message}finally{s.disabled=!1}})}function pe(e=""){if((b==null?void 0:b.role)==="none"||(b==null?void 0:b.active)===!1){Ye('<h1>الحساب ده مش مفعّل</h1><p class="gate-note">'+m(b.email)+" لسه ملوش صلاحية دخول أو الأدمن أوقفه. كلّم مسؤول الفريق.</p>"+u("خروج","logout","secondary wide"));return}Ye('<h1>أهلًا بيك في الفريق</h1><p class="gate-note">ادخل بالإيميل اللي الأدمن ضافه لك.</p><form id="login" class="gate-form">'+g("email","الإيميل","","email",'required autocomplete="username" dir="ltr" inputmode="email"')+g("password","كلمة السر","","password",'required autocomplete="current-password" dir="ltr"')+'<button class="btn wide" type="submit">دخول</button><div class="error" role="alert">'+m(e)+'</div></form><button type="button" class="link-button" data-action="forgot">نسيت كلمة السر؟</button>'),Dt("login",async a=>{await Ft(String(a.get("email")).trim().toLowerCase(),a.get("password")),await it()})}function Xa(){Ye('<h1>نسيت كلمة السر</h1><p class="gate-note">اكتب إيميلك وهيوصلك لينك تغيّر بيه كلمة السر. لو ماوصلش خلال دقايق، اطلب من الأدمن \xABلينك دخول جديد\xBB يبعته لك على واتساب.</p><form id="forgot" class="gate-form">'+g("email","الإيميل","","email",'required autocomplete="username" dir="ltr" inputmode="email"')+'<button class="btn wide" type="submit">ابعت اللينك</button><div class="error" role="alert"></div></form><button type="button" class="link-button" data-action="back-login">رجوع لتسجيل الدخول</button>'),Dt("forgot",async(e,t)=>{await Ht(String(e.get("email")).trim().toLowerCase()),t.outerHTML='<p class="gate-done">لو الإيميل ده مسجّل في الفريق، هيوصله لينك تغيير كلمة السر. افتح اللينك من نفس الموبايل.</p>'})}function en(e){Ye("<h1>"+(e==="invite"?"أهلًا بيك! اختار كلمة السر":"اختار كلمة سر جديدة")+'</h1><p class="gate-note">'+m(Jt())+'<br>كلمة السر دي هتدخل بيها بعد كده من أي موبايل.</p><form id="new-password" class="gate-form">'+g("password","كلمة السر الجديدة","","password",'required minlength="8" autocomplete="new-password" dir="ltr"')+g("confirm","اكتبها تاني","","password",'required minlength="8" autocomplete="new-password" dir="ltr"')+'<button class="btn wide" type="submit">حفظ والدخول</button><div class="error" role="alert"></div></form>'),Dt("new-password",async a=>{let n=String(a.get("password"));if(n.length<8)throw Error("كلمة السر لازم تكون ٨ حروف أو أرقام على الأقل.");if(n!==a.get("confirm"))throw Error("كلمتين السر مش زي بعض.");await ct(n),await it(),N("تم حفظ كلمة السر.")})}const familyPage=page=>Object.hasOwn(registers,page);
+// The three family lists. A family lives in one list; data.familyRegister says which (empty = أسرنا).
+const registers={
+ families:{tab:"أسرنا",title:"الأسر",archive:"أرشيف الأسر الأساسية",to:"أسرنا",back:"رجوع للأسر",art:"families",icon:"M3 10l9-7 9 7v10H3z M9 20v-6h6v6"},
+ monthly:{tab:"الشهريات",title:"كشف الشهريات",archive:"أرشيف الشهريات",to:"كشف الشهريات",back:"رجوع للشهريات",art:"families",icon:"M5 5h14v16H5z M9 3v4 M15 3v4 M5 10h14 M8 14h8 M8 17h5"},
+ bags:{tab:"الشنطة الصغيرة",title:"الشنطة الصغيرة",archive:"أرشيف الشنطة الصغيرة",to:"الشنطة الصغيرة",back:"رجوع للشنطة الصغيرة",art:"campaigns",icon:"M6 9h12l-1.2 11H7.2z M9 9V7.5a3 3 0 016 0V9"}
+};
+const registerKeys=Object.keys(registers);
+const registerOf=row=>{const key=row?.data?.familyRegister;return Object.hasOwn(registers,key)?key:"families"};
+const registerIcon=key=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+registers[key].icon+'"/></svg>';
 
-const familyTitle=()=>ee==="monthly"?(Ne?"أرشيف الشهريات":"كشف الشهريات"):(Ne?"أرشيف الأسر الأساسية":"الأسر الأساسية");
+const familyTitle=()=>Ne?registers[ee].archive:registers[ee].title;
+const familiesWord=n=>n===1?"أسرة واحدة":n===2?"أسرتين":y(n)+(n>2&&n<=10?" أسر":" أسرة");
 function switchRegister(page){
  if(page!==ee||familySection==="areas"){resetFamilyFilters();Ne=false;et="name"}
+ stopPicking();
  familySection="families";
 }
 let familySection="families";const mayViewFamilies=()=>Pt("families")>=2||allFamilies().length>0;
 function familyAreaPage(){
  if(z)return on();
- const tab=(label,key)=>u(label,"family-section",ee===key?"":"secondary",key);
- return '<div class="flow-tabs">'+tab("أسرنا","families")+tab("كشف الشهريات","monthly")+'</div>'+on();
+ return on();
+}
+function registerTabs(){
+ return '<div class="reg-tabs" role="navigation" aria-label="أقسام الأسر">'+registerKeys.map(key=>{
+  const count=familyRows(key).filter(r=>!r.data.archived).length;
+  return '<button type="button" data-action="family-section" data-key="'+key+'"'+(ee===key?' aria-current="page"':"")+'>'+registerIcon(key)+'<span>'+registers[key].tab+'</span><b>'+y(count)+'</b></button>';
+ }).join("")+'</div>';
 }
 function activityPage(){return R()?X("سجل النشاط","مين عدّل وإيه اللي اتغيّر، بتوقيت القاهرة.")+T("أحدث التعديلات",'<div id="activity-log" role="status">جاري التحميل…</div>'):""}
-function tn(){let e=["home"];return mayViewFamilies()&&e.push("families"),(Ve()||Te())&&e.push("warehouse"),te("campaigns")&&e.push("campaigns"),mayViewFamilies()&&e.push("monthly"),te("donors")&&e.push("donors"),e.push("volunteers"),v||A&&A.url?e.push("chat"):0,e.push("updates"),R()&&e.push("access","activity"),e}var St=new Map,je=new Map,ue=[],Le="",Xe="",et="name";async function an(e,t){try{let a=await Je("sync",{family:e,name:t});a!=null&&a.ok?(a.folder&&je.set(e,a.folder),N("اتحفظ المستند واتنسخ في فولدر الأسرة على درايف.")):(a==null?void 0:a.error)!=="drive_not_configured"&&N("المستند اتحفظ، لكن النسخ لدرايف ماتمّش. هيتنسخ مع \xABنسخ المستندات لدرايف\xBB.")}catch(a){N("المستند اتحفظ، لكن النسخ لدرايف ماتمّش. هيتنسخ مع \xABنسخ المستندات لدرايف\xBB.")}}async function savePayment(id,volunteer,amount,day){
+function tn(){let e=["home"];return mayViewFamilies()&&e.push("families"),(Ve()||Te())&&e.push("warehouse"),te("campaigns")&&e.push("campaigns"),mayViewFamilies()&&e.push("monthly","bags"),te("donors")&&e.push("donors"),e.push("volunteers"),v||A&&A.url?e.push("chat"):0,e.push("updates"),R()&&e.push("access","activity"),e}var St=new Map,je=new Map,ue=[],Le="",Xe="",et="name";async function an(e,t){try{let a=await Je("sync",{family:e,name:t});a!=null&&a.ok?(a.folder&&je.set(e,a.folder),N("اتحفظ المستند واتنسخ في فولدر الأسرة على درايف.")):(a==null?void 0:a.error)!=="drive_not_configured"&&N("المستند اتحفظ، لكن النسخ لدرايف ماتمّش. هيتنسخ مع \xABنسخ المستندات لدرايف\xBB.")}catch(a){N("المستند اتحفظ، لكن النسخ لدرايف ماتمّش. هيتنسخ مع \xABنسخ المستندات لدرايف\xBB.")}}async function savePayment(id,volunteer,amount,day){
  if(!_("money"))throw Error("محتاج صلاحية تسجيل الفلوس.");
  if(v){await P("target_payment",{volunteer,amount,date:day,notes:""},null,id);return}
  const data={volunteer,amount,date:day,notes:""};
@@ -241,7 +256,7 @@ function saveOpenView(){
   sessionStorage.setItem(openViewKey,JSON.stringify({email:b.email,page:ee,id,warehouse:me,familySection,archived:Ne,attendance:he}));
  }catch{}
 }
-let qiyamRetry=0;async function it(){const cached=!document.querySelector("nav [data-action=nav]")&&qiyamBoot();try{if(b=await ut(),!b||b.role==="none"||b.active===!1){try{localStorage.removeItem("qiyam-cache")}catch(e){}pe();return}await nt(),restoreOpenView(),oe(),resumeFamilyDraft(),_a()}catch(e){if((cached||document.querySelector("nav [data-action=nav]"))&&e.status!==401){N("النت ضعيف. بتشوف آخر نسخة اتحفظت، وهيتحدّث لوحده أول ما النت يرجع.");clearTimeout(qiyamRetry);qiyamRetry=setTimeout(it,15e3);return}pe(e.message)}}async function nn(){try{let e=await Bt();if(e&&["invite","recovery","magiclink"].includes(e.type)){en(e.type);return}}catch(e){pe(e.message);return}await it()}function oe(){var i;let e=tn();if(ee==="chat"&&e.includes("chat")&&C.querySelector("#chat-root")){window.qiyamChatMount&&window.qiyamChatMount();return}e.includes(ee)||(ee=e[0],z="");if(z&&(familyPage(ee)?E(z)?.kind!=="family"||registerOf(E(z))!==ee:ee==="campaigns"&&!E(z)))z="";let t=e.map(s=>'<button type="button" data-action="nav" data-key="'+s+'" data-leaf="'+Ka[s]+'"'+(s===ee?' aria-current="page"':"")+'><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+Va[s]+'"/></svg><span>'+da[s]+"</span></button>").join(""),a={home:workspace.dashboard,activity:activityPage,families:familyAreaPage,monthly:familyAreaPage,campaigns:Sn,warehouse:yn,donors:_n,volunteers:Ia,chat:()=>'<div id="chat-root" class="chat-root"><p class="chat-wait">لحظة…</p></div>',updates:Tn,access:Rn}[ee],n=((i=f("volunteer").find(s=>s.data.email===b.email))==null?void 0:i.data.name)||b.email;C.innerHTML='<div class="shell"><aside>'+$a()+'<nav aria-label="أقسام التطبيق">'+t+'</nav><div class="nav-foot">'+(v&&!R()?u("العودة للأدمن","demo-account","secondary small","admin@example.test"):"")+'<button type="button" class="account" data-action="account"><span class="avatar" aria-hidden="true">'+qiyamMeFace(n)+"</span><span><strong>"+m(n)+"</strong><small>"+m(va[b.role]||"")+'</small></span></button></div></aside><main class="main"><div class="top"><span class="crumb">'+da[ee]+'</span><span class="top-tools">'+(v?'<span class="demo">نسخة تجريبية \xB7 بيانات وهمية على الجهاز</span>':'<span class="sync" data-state="'+qe+'" title="'+Sa()+'"></span>'+u("تحديث","refresh","ghost small"))+"</span></div>"+a()+"</main></div>",workspace.navigation(),saveOpenView(),ee==="activity"&&R()&&loadActivity(C.querySelector("#activity-log"),S,R,m,v,f("volunteer"),demoLog,xe),mountTabs(C.querySelector("main.main"),ee==="volunteers"?"team":familyPage(ee)&&z?"family-"+z:"",Ze()?Ua:null,familyTab);
+let qiyamRetry=0;async function it(){const cached=!document.querySelector("nav [data-action=nav]")&&qiyamBoot();try{if(b=await ut(),!b||b.role==="none"||b.active===!1){try{localStorage.removeItem("qiyam-cache")}catch(e){}pe();return}await nt(),restoreOpenView(),oe(),resumeFamilyDraft(),_a()}catch(e){if((cached||document.querySelector("nav [data-action=nav]"))&&e.status!==401){N("النت ضعيف. بتشوف آخر نسخة اتحفظت، وهيتحدّث لوحده أول ما النت يرجع.");clearTimeout(qiyamRetry);qiyamRetry=setTimeout(it,15e3);return}pe(e.message)}}async function nn(){try{let e=await Bt();if(e&&["invite","recovery","magiclink"].includes(e.type)){en(e.type);return}}catch(e){pe(e.message);return}await it()}function oe(){var i;let e=tn();if(ee==="chat"&&e.includes("chat")&&C.querySelector("#chat-root")){window.qiyamChatMount&&window.qiyamChatMount();return}e.includes(ee)||(ee=e[0],z="");if(z&&(familyPage(ee)?E(z)?.kind!=="family"||registerOf(E(z))!==ee:ee==="campaigns"&&!E(z)))z="";let t=e.map(s=>'<button type="button" data-action="nav" data-key="'+s+'" data-leaf="'+Ka[s]+'"'+(s===ee?' aria-current="page"':"")+'><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+Va[s]+'"/></svg><span>'+da[s]+"</span></button>").join(""),a={home:workspace.dashboard,activity:activityPage,families:familyAreaPage,monthly:familyAreaPage,bags:familyAreaPage,campaigns:Sn,warehouse:yn,donors:_n,volunteers:Ia,chat:()=>'<div id="chat-root" class="chat-root"><p class="chat-wait">لحظة…</p></div>',updates:Tn,access:Rn}[ee],n=((i=f("volunteer").find(s=>s.data.email===b.email))==null?void 0:i.data.name)||b.email;C.innerHTML='<div class="shell"><aside>'+$a()+'<nav aria-label="أقسام التطبيق">'+t+'</nav><div class="nav-foot">'+(v&&!R()?u("العودة للأدمن","demo-account","secondary small","admin@example.test"):"")+'<button type="button" class="account" data-action="account"><span class="avatar" aria-hidden="true">'+qiyamMeFace(n)+"</span><span><strong>"+m(n)+"</strong><small>"+m(va[b.role]||"")+'</small></span></button></div></aside><main class="main"><div class="top"><span class="crumb">'+da[ee]+'</span><span class="top-tools">'+(v?'<span class="demo">نسخة تجريبية \xB7 بيانات وهمية على الجهاز</span>':'<span class="sync" data-state="'+qe+'" title="'+Sa()+'"></span>'+u("تحديث","refresh","ghost small"))+"</span></div>"+a()+"</main></div>",workspace.navigation(),saveOpenView(),ee==="activity"&&R()&&loadActivity(C.querySelector("#activity-log"),S,R,m,v,f("volunteer"),demoLog,xe),mountTabs(C.querySelector("main.main"),ee==="volunteers"?"team":familyPage(ee)&&z?"family-"+z:"",Ze()?Ua:null,familyTab);
  // Opening the file needs the same list as the documents tab. Load it once per view.
  if(C.querySelector(".case-portrait")&&!C.querySelector("#group-docs")?.dataset.loaded)Ua();
  qiyamChatBoot(),window.qiyamAfterRender&&!z&&window.qiyamAfterRender(ee)}
@@ -267,26 +282,115 @@ function we(){
  const rows=groups[queue]||found;
  const filtered=at||queue;
  const presets=meters("queue",[["","الكل",found.length],["dates","راجع الميلاد",groups.dates.length,"sand"],["gap","بيانات ناقصة",groups.gap.length]],queue);
- const results=`<div class="flow-results" role="status"><span>النتائج ${y(rows.length)} · الأطفال ${y(rows.reduce((n,r)=>n+(r.data.children?.length||0),0))}</span>
- ${filtered?u("مسح الكل","family-clear","ghost small"):""}
- ${R()?u(Ne?"رجوع للنشطة":"الأرشيف","archive-toggle","ghost small"):""}</div>`;
- const list=rows.slice(0,familyLimit).map(r=>familyRow(r,reviewAge,date,qiyamKids(r.data.children?.length||0),familyContact(r.data.mobile||r.data.whatsapp),queue==="gap",Ze())).join("");
+ const bar='<div class="fam-bar">'+
+  (filtered?'<span class="fam-found" role="status">'+(rows.length?familiesWord(rows.length):"")+"</span>"+u("مسح الفلاتر","family-clear","ghost small"):
+  '<span class="age-settings" role="group" aria-label="المدة الباقية لحد ما أصغر طفل يوصل سن"><span>الباقي لحد سن</span>'+[16,18].map(n=>'<button type="button" aria-pressed="'+(n===reviewAge)+'" data-action="review-age" data-key="'+n+'">'+y(n)+"</button>").join("")+"</span>")+
+  (R()?u(Ne?"رجوع للنشطة":"الأرشيف","archive-toggle","ghost small"):"")+"</div>";
+ const options={limit:reviewAge,date,docs:Ze(),move:le(),picking:familyPicking};
+ const list=rows.slice(0,familyLimit).map(r=>familyCard(r,{...options,picked:familyPicked.has(r.id),kids:qiyamKids(r.data.children?.length||0),phone:familyPhone(r.data.mobile)||familyPhone(r.data.whatsapp),urgent:needLevel(r.data.priority)==="4"})).join("");
  const more=rows.length>familyLimit?u("عرض المزيد","family-more","secondary wide"):"";
- return presets+results+(rows.length?'<div class="flow-grid">'+list+'</div>'+more:ce(filtered?"مفيش نتيجة. جرّب مسح الفلاتر.":Ne?"الأرشيف فاضي.":"مفيش أسر في الكشف ده لسه."));
+ const empty=filtered?"مفيش نتيجة هنا. جرّب مسح الفلاتر.":Ne?"الأرشيف فاضي.":ee==="bags"&&le()?"لسه مفيش أسر هنا. ضيف أسرة جديدة، أو افتح «أسرنا» واضغط «نقل» على أي أسرة.":"مفيش أسر في القسم ده لسه.";
+ return presets+bar+(rows.length?'<div class="fam-grid">'+list+"</div>"+more:ce(empty)+foundElsewhere());
+}
+// A search that finds nothing here says which of the other two lists has the family.
+function foundElsewhere(){
+ if(!at)return "";
+ const q=searchKey(at);
+ const hits=registerKeys.filter(key=>key!==ee).map(key=>[key,familyRows(key).filter(({data:d})=>!d.archived&&familyMatches(d,q)).length]).filter(([,n])=>n);
+ return hits.length?'<div class="fam-elsewhere"><span>موجودة في:</span>'+hits.map(([key,n])=>u(registers[key].to+" ("+y(n)+")","family-found","secondary small",key)).join("")+"</div>":"";
+}
+function familyPhone(value){
+ const raw=String(value??"").trim();
+ if(!raw)return null;
+ const number=searchKey(raw).replace(/[\s().\u200e\u200f-]/g,"").replace(/^00/,"+");
+ return {text:raw.replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15)),href:/^\+?[0-9]{7,15}$/.test(number)?"tel:"+number:""};
 }
 function on(){
  const row=E(z);
  if(row?.kind==="family"&&registerOf(row)===ee)return un(row);
  const active=familyRows().filter(r=>!!r.data.archived===Ne);
-
- const add=le()&&!Ne?u(ee==="monthly"?"+ إضافة للشهريات":"+ إضافة أسرة","family-edit","flow-primary"):"";
+ const kids=active.reduce((n,r)=>n+(r.data.children?.length||0),0);
+ const add=le()&&!Ne&&!familyPicking?u("+ إضافة أسرة","family-edit","flow-primary"):"";
  const toolbar=`<div class="quantity-filters" role="group" aria-label="فلترة الأسر">
  <input id="family-search" type="search" aria-label="بحث بالاسم أو الموبايل أو العنوان أو اسم طفل" placeholder="اسم أو تليفون أو عنوان" value="${m(at)}">
  <select id="family-sort" aria-label="ترتيب">${Me([["name","الاسم أ – ي"],["age","الأقرب للمراجعة"]],et)}</select></div>`;
- const ages=`<div class="age-settings"><span>المتبقي لأصغر طفل حتى سن</span>${[16,18].map(v=>`<button type="button" aria-pressed="${v===reviewAge}" data-action="review-age" data-key="${v}">${y(v)}</button>`).join("")}</div>`;
- return header("families",Ne?familyTitle():ee==="monthly"?"كشف الشهريات":"الأسر",y(active.length)+" أسرة · المدة تقديرية بالسنوات",add)+toolbar+ages+
+ return header(registers[ee].art,familyTitle(),active.length?familiesWord(active.length)+" · "+qiyamKids(kids):"",add).replace("flow-head","flow-head reg-head")+registerTabs()+toolbar+
   '<select name="queue" hidden aria-label="مجموعة الأسر">'+Me([["","الكل"],["dates","راجع الميلاد"],["gap","بيانات ناقصة"]],queue)+'</select>'+
-  '<section id="family-list" aria-label="قائمة الأسر">'+we()+'</section>';
+  '<section id="family-list" aria-label="قائمة الأسر">'+we()+'</section>'+pickBar();
+}
+// Moving families between the three lists. Documents, aid and follow-ups stay attached to the same file.
+let familyPicking=false;
+const familyPicked=new Set();
+function stopPicking(){familyPicking=false;familyPicked.clear()}
+function pickBar(){
+ if(!familyPicking)return "";
+ const n=familyPicked.size;
+ return '<div class="pick-bar" role="region" aria-label="نقل أسر محددة"><strong role="status">'+(n?"محدد "+familiesWord(n):"اضغط على الأسر اللي هتتنقل")+'</strong><button type="button" class="btn small" data-action="family-move-picked"'+(n?"":" disabled")+'>نقل</button>'+u("إلغاء","family-pick-stop","ghost small")+'</div>';
+}
+function togglePicked(id){
+ familyPicked.has(id)?familyPicked.delete(id):familyPicked.add(id);
+ C.querySelector('.fam [data-action="family-pick"][data-key="'+CSS.escape(id)+'"]')?.setAttribute("aria-pressed",String(familyPicked.has(id)));
+ const bar=C.querySelector(".pick-bar");
+ if(bar)bar.outerHTML=pickBar();
+}
+function openMove(ids){
+ const rows=ids.map(id=>E(id)).filter(r=>r?.kind==="family");
+ if(!le()||!rows.length)return;
+ const single=rows.length===1;
+ L.innerHTML='<div class="move-sheet"><div class="section-head dialog-head"><h2 id="dialog-title">'+m(single?"نقل "+rows[0].data.name:"نقل "+familiesWord(rows.length))+"</h2>"+u("إغلاق","close","ghost small")+
+  '</div><p class="subtle">هتتنقل لأنهي قسم؟ البيانات والمستندات والمتابعات هتفضل زي ما هي.</p><div class="move-choices">'+
+  registerKeys.map(key=>{
+   const here=rows.every(r=>registerOf(r)===key);
+   return '<button type="button" data-action="family-move-to" data-register="'+key+'" data-key="'+m(rows.map(r=>r.id).join("|"))+'"'+(here?" disabled":"")+'>'+registerIcon(key)+'<strong>'+registers[key].to+"</strong>"+(here?"<small>موجودة هنا دلوقتي</small>":"")+"</button>";
+  }).join("")+"</div>"+(single&&!z?u("اختار أسر تانية معاها","family-pick-start","ghost small wide",rows[0].id):"")+"</div>";
+ L.setAttribute("aria-labelledby","dialog-title");
+ L.open||L.showModal();
+ L.querySelector(".move-choices button:not([disabled])")?.focus();
+}
+async function moveFamilies(ids,target){
+ if(!le()||!Object.hasOwn(registers,target))return;
+ const rows=[...new Set(ids)].map(id=>E(id)).filter(r=>r?.kind==="family"&&registerOf(r)!==target);
+ L.close();
+ if(!rows.length)return;
+ const email=b.email,moved=[];
+ let problem;
+ for(const row of rows){
+  try{
+   await P("family",{...row.data,familyRegister:target},row);
+   moved.push({id:row.id,name:row.data.name,from:row.data.familyRegister,revision:(row.revision||0)+1});
+  }catch(error){problem=error}
+ }
+ qiyamApply();
+ stopPicking();
+ if(z&&moved.some(x=>x.id===z)){const archived=Ne;switchRegister(target);ee=target;Ne=archived}
+ refreshCurrentScreen();qiyamLater();
+ if(!moved.length){N(problem?.message?.startsWith("السجل اتغيّر")?"حد عدّل الأسرة دلوقتي. حدّث الصفحة وجرّب تاني.":problem?.message||"ماتنقلتش. جرّب تاني.");return}
+ const failed=rows.length-moved.length;
+ offerMoveBack(moved,email,(moved.length===1?"اتنقلت "+moved[0].name:"اتنقلت "+familiesWord(moved.length))+" إلى "+registers[target].to+(failed?" · "+familiesWord(failed)+" ماتنقلتش":""));
+}
+function offerMoveBack(moved,email,text){
+ clearTimeout(la);
+ const undo=document.createElement("button");
+ undo.className="notice-undo";undo.type="button";undo.textContent="تراجع";
+ yt.textContent=text;yt.append(undo);yt.classList.add("visible");
+ la=setTimeout(()=>{undo.remove();yt.classList.remove("visible")},10000);
+ undo.onclick=async()=>{
+  clearTimeout(la);undo.disabled=true;
+  if(!le()||b?.email!==email)return;
+  let back=0;
+  for(const item of moved){
+   const row=E(item.id);
+   if(row?.kind!=="family"||row.revision!==item.revision)continue;
+   const data={...row.data};
+   if(item.from===undefined)delete data.familyRegister;else data.familyRegister=item.from;
+   try{await P("family",data,row);back++}catch{}
+  }
+  qiyamApply();
+  if(z&&moved.some(x=>x.id===z)){const archived=Ne,page=registerOf(E(z));switchRegister(page);ee=page;Ne=archived}
+  if(!xa())refreshCurrentScreen();
+  qiyamLater();
+  N(back===moved.length?"رجعت مكانها.":back?"رجعت "+familiesWord(back)+" بس. الباقي اتعدّل بعد النقل.":"ماقدرناش نرجّعها. راجع الأسرة في قسمها الجديد.");
+ };
 }
 document.addEventListener("change",e=>{
  if(e.target.name!=="queue"||!familyPage(ee))return;
@@ -299,7 +403,7 @@ document.addEventListener("click",e=>{
  const fix=e.target.closest("[data-fix]"),row=E(z);
  if(!fix||!le()||row?.kind!=="family"||!familyPage(ee)||registerOf(row)!==ee)return;
  openFamilyEditor(row);
- const form=L.querySelector("form"),input=form.elements.namedItem(fix.dataset.fix);
+ const form=L.querySelector("form"),input=fix.dataset.fix==="birthday"?[...form.querySelectorAll(".child")].map(kid=>[kid.querySelector("[name=childName]"),kid.querySelector("[name=birthday]")]).find(([,day])=>!day.value)?.[1]:fix.dataset.fix==="children"?form.querySelector("[data-action=child-add]"):form.elements.namedItem(fix.dataset.fix);
  if(input)requestAnimationFrame(()=>{if(form.isConnected)form.revealField(input)});
 });
 var Ea=[["father","اسم الأب"],["deathDate","تاريخ وفاة الأب","date"],["relation","صفة ولي الأمر"],["nationalId","الرقم القومي لولي الأمر","text",'inputmode="numeric" maxlength="14"'],["familySize","عدد أفراد الأسرة","number",'min="1" max="40" step="1"'],["job","وظيفة الأم أو ولي الأمر"],["mobile","رقم الموبايل","tel"],["whatsapp","رقم الواتساب","tel"],["address","العنوان بالتفصيل"],["landmark","علامة مميزة"],["rent","الإيجار الشهري"],["income","الدخل"],["pension","المعاش وقيمته"],["needs","الاحتياجات الحالية"],["visit","آخر زيارة","date"]],Pa=[["","غير محدد"],["no","لا"],["yes","نعم"]],st=[["","غير محددة"],["4","عاجل"],["2","يحتاج متابعة"],["1","احتياج مستقر"]],Da=[["yes","شوار بنت"]],rn=[["","غير محدد"],...["متزوجة","أرملة","مطلقة","مهجورة","أخرى"].map(e=>[e,e])],dn=[["",""],["ذكر","ذكر"],["أنثى","أنثى"]],Ke=(e,t)=>{var a;return t&&((a=e.find(([n])=>n===t))==null?void 0:a[1])||""},cn=e=>e.trousseau==="yes"?'<span class="tag trousseau">شوار بنت</span>':e.trousseau==="done"?'<span class="tag">الشوار اتجهز</span>':"";function mn(e){if(!e)return"";let t=F(),a=Number(t.slice(0,4))-Number(e.slice(0,4))-(t.slice(5)<e.slice(5)?1:0);return a>=0?" \xB7 "+y(a)+" سنة":""}
@@ -344,13 +448,14 @@ function familyOverview(row){
    section("طباعة وإدارة الملف",tools);
 }
 function familyHeading(e){
- const d=e.data,monthly=registerOf(e)==="monthly";
- return `<div class="family-toolbar">${u(monthly?"رجوع للشهريات":"رجوع للأسر","family-back","secondary small")}
+ const d=e.data,list=registerOf(e);
+ return `<div class="family-toolbar">${u(registers[list].back,"family-back","secondary small")}
  ${Ze()?u("المستندات","family-documents","secondary small",e.id):""}
  ${le()?u("تعديل الملف","family-edit","small",e.id):""}</div>
  <header class="hero case-heading"><div class="case-identity">
  <div class="case-info"><div class="case-title"><h1>${m(d.name)}</h1><span class="tag">${timeLeft(d,reviewAge)}</span></div>
- <p>${qiyamKids(d.children?.length||0)} · ${monthly?"شهريات":"أسرنا"}</p>
+ <p>${qiyamKids(d.children?.length||0)}</p>
+ <div class="case-register">${registerIcon(list)}<span>${registers[list].to}</span>${le()?u("نقل لقسم تاني","family-move","small",e.id):""}</div>
  ${d.archived?'<span class="tag">مؤرشفة</span>':""}${cn(d)}</div>
  ${Ze()?'<div class="case-portrait"></div>':""}</div></header>`;
 }
@@ -363,7 +468,7 @@ function peerLinks(row){
  const peers=familyPeers(row);
  if(!peers.length)return "";
  const link=other=>{
-  const title=[registerOf(other)==="monthly"?"الشهريات":"أسرنا",other.data.archived?"أرشيف":"نشطة",other.data.father].filter(Boolean).join(" · ");
+  const title=[registers[registerOf(other)].tab,other.data.archived?"أرشيف":"نشطة",other.data.father].filter(Boolean).join(" · ");
   return u("مستندات سجل آخر · "+title,"related-docs","secondary small",other.id);
  };
  return '<aside class="file-warning"><b>فيه سجل تاني بنفس اسم الأم</b><p>كل سجل له مستنداته. راجع الأب والأطفال قبل رفع ورق جديد.</p>'+peers.map(link).join("")+'</aside>';
@@ -762,17 +867,29 @@ function resumeFamilyDraft(){
  let active;
  try{active=localStorage.getItem(key)}catch{return}
  if(!active||!le())return;
- const fresh=active==="new"||active==="new-monthly";
+ const fresh=/^new(-monthly|-bags)?$/.test(active);
  const row=fresh?null:E(active);
  if(!fresh&&row?.kind!=="family")return;
- const page=active==="new-monthly"?"monthly":registerOf(row);if(familyPage(initialPage())&&initialPage()!==page)return;switchRegister(page);ee=page;z=row?.id||"";oe();openFamilyEditor(row)
+ const page=fresh?active.slice(4)||"families":registerOf(row);if(familyPage(initialPage())&&initialPage()!==page)return;switchRegister(page);ee=page;z=row?.id||"";oe();openFamilyEditor(row)
 }
-function gn(e){const monthly=(e?registerOf(e):ee)==="monthly";var n;let t=(e==null?void 0:e.data)||{},a=g("registered","تاريخ تسجيل الأسرة",t.registered||((n=e==null?void 0:e.created_at)==null?void 0:n.slice(0,10))||(e?"":F()),"date",'max="'+F()+'"')+g("years","مستمرة معانا كام سنة",t.years,"number",'min="0" max="100" step="1"')+g("name","اسم الأم أو ولي الأمر",t.name,"text",'required maxlength="180"')+M("house","نوع السكن",[["","اختار نوع السكن"],...["إيجار","ملك","استضافة","أخرى"].map(i=>[i,i])],t.house)+M("marital","الحالة الاجتماعية لولي الأمر",rn,t.marital)+'<label class="family-check"><input type="checkbox" name="trousseau" value="yes"'+(t.trousseau==="yes"?" checked":"")+'> تحتاج شوار</label>'+g("healthPerson","مين تعبان؟",t.healthPerson||"","text",'maxlength="180"')+ie("healthNotes","نوع التعب أو الحالة",legacyHealth(t))+(R()?M("assignee","مسؤول المتابعة",[["","بدون تعيين"],...f("volunteer").filter(i=>i.data.email).map(i=>[i.id,i.data.name])],t.assignee):"")+Ea.map(([i,s,r,o])=>g(i,s,t[i],r,o||'maxlength="180"')).join("")+ne("notes","ملاحظات المتابعة",t.notes)+'<h3 class="form-heading">الأطفال</h3><div id="entries" class="full">'+(t.children||[]).map(Ma).join("")+'</div><div class="full">'+u("+ إضافة طفل","child-add","secondary small")+"</div>";D(monthly?(e?"تعديل أسرة في كشف الشهريات":"إضافة أسرة لكشف الشهريات"):e?"تعديل الأسرة":"إضافة أسرة",a,async(i,s)=>{var l;let r=R()?i.get("assignee"):t.assignee,o={...t,...Z(i),assignee:r||"",assigneeName:R()?((l=E(r))==null?void 0:l.data.name)||"":t.assigneeName||"",trousseau:i.has("trousseau")?"yes":"no",children:[...s.querySelectorAll(".child")].map(c=>({...(t.children||[]).find(child=>child.id===c.dataset.child),id:c.dataset.child,name:c.querySelector("[name=childName]").value.trim(),birthday:c.querySelector("[name=birthday]").value,school:c.querySelector("[name=school]").value.trim(),gender:c.querySelector("[name=gender]").value})),archived:!!t.archived};for(let c of["childName","birthday","school","gender","health","childNotes"])delete o[c];const documents=pendingFamilyDocuments(s,o.children);
-if(monthly)o.familyRegister="monthly";
+function registerPicker(value){
+ return '<div class="register-pick full" role="group" aria-label="الأسرة تبع أنهي قسم"><span>الأسرة تبع إيه؟</span><select name="familyRegister" tabindex="-1" aria-hidden="true">'+registerKeys.map(key=>'<option value="'+key+'"'+(key===value?" selected":"")+">"+registers[key].to+"</option>").join("")+'</select><div>'+
+  registerKeys.map(key=>'<button type="button" data-register="'+key+'">'+registerIcon(key)+"<span>"+registers[key].tab+"</span></button>").join("")+"</div></div>";
+}
+function bindRegisterPicker(form){
+ const box=form.querySelector(".register-pick"),field=box.querySelector("select"),buttons=[...box.querySelectorAll("button")];
+ const sync=()=>buttons.forEach(btn=>btn.setAttribute("aria-pressed",String(btn.dataset.register===field.value)));
+ for(const btn of buttons)btn.onclick=()=>{field.value=btn.dataset.register;sync();field.dispatchEvent(new Event("change",{bubbles:true}))};
+ form.addEventListener("restore-family-files",sync);
+ sync();
+}
+function gn(e){const opened=e?registerOf(e):familyPage(ee)?ee:"families";var n;let t=(e==null?void 0:e.data)||{},a=registerPicker(opened)+g("registered","تاريخ تسجيل الأسرة",t.registered||((n=e==null?void 0:e.created_at)==null?void 0:n.slice(0,10))||(e?"":F()),"date",'max="'+F()+'"')+g("years","مستمرة معانا كام سنة",t.years,"number",'min="0" max="100" step="1"')+g("name","اسم الأم أو ولي الأمر",t.name,"text",'required maxlength="180"')+M("house","نوع السكن",[["","اختار نوع السكن"],...["إيجار","ملك","استضافة","أخرى"].map(i=>[i,i])],t.house)+M("marital","الحالة الاجتماعية لولي الأمر",rn,t.marital)+'<label class="family-check"><input type="checkbox" name="trousseau" value="yes"'+(t.trousseau==="yes"?" checked":"")+'> تحتاج شوار</label>'+g("healthPerson","مين تعبان؟",t.healthPerson||"","text",'maxlength="180"')+ie("healthNotes","نوع التعب أو الحالة",legacyHealth(t))+(R()?M("assignee","مسؤول المتابعة",[["","بدون تعيين"],...f("volunteer").filter(i=>i.data.email).map(i=>[i.id,i.data.name])],t.assignee):"")+Ea.map(([i,s,r,o])=>g(i,s,t[i],r,o||'maxlength="180"')).join("")+ne("notes","ملاحظات المتابعة",t.notes)+'<h3 class="form-heading">الأطفال</h3><div id="entries" class="full">'+(t.children||[]).map(Ma).join("")+'</div><div class="full">'+u("+ إضافة طفل","child-add","secondary small")+"</div>";D(e?"تعديل الأسرة":"إضافة أسرة",a,async(i,s)=>{var l;let r=R()?i.get("assignee"):t.assignee,o={...t,...Z(i),assignee:r||"",assigneeName:R()?((l=E(r))==null?void 0:l.data.name)||"":t.assigneeName||"",trousseau:i.has("trousseau")?"yes":"no",children:[...s.querySelectorAll(".child")].map(c=>({...(t.children||[]).find(child=>child.id===c.dataset.child),id:c.dataset.child,name:c.querySelector("[name=childName]").value.trim(),birthday:c.querySelector("[name=birthday]").value,school:c.querySelector("[name=school]").value.trim(),gender:c.querySelector("[name=gender]").value})),archived:!!t.archived};for(let c of["childName","birthday","school","gender","health","childNotes"])delete o[c];const documents=pendingFamilyDocuments(s,o.children);
+const register=Object.hasOwn(registers,o.familyRegister)?o.familyRegister:opened;
+if(register==="families"&&t.familyRegister===undefined)delete o.familyRegister;else o.familyRegister=register;
 const previous=s.familySaved||e;
 const progress=message=>{s.querySelector("[type=submit]").textContent=message};
 const saved=await saveFamilyRecord(s,o,e,progress);
-z=saved;ee=monthly?"monthly":"families";familySection="families";if(!previous){Ne=false;resetFamilyFilters()}
+if(e&&register!==opened)switchRegister(register);z=saved;ee=register;familySection="families";if(!previous){Ne=false;resetFamilyFilters()}
 for(const [index,doc] of documents.entries()){
  progress("اتحفظت الأسرة • رفع مستند "+(index+1)+" من "+documents.length);
  try{
@@ -787,7 +904,7 @@ for(const [index,doc] of documents.entries()){
 }
 if(!e&&s.didScan)nextPaperNotice(documents.length?"اتحفظت الأسرة ومستنداتها.":"اتحفظت الأسرة.");
 if(e&&R()&&e.data.name!==o.name&&je.has(e.id))Je("rename",{family:e.id}).catch(()=>{})
-});const form=L.querySelector("form");form.dataset.familyDraft=b.email;form.dataset.familyId=e?.id||(monthly?"new-monthly":"new");if(Qe())familyDocumentPicker(form,e?.id)
+});const form=L.querySelector("form");form.dataset.familyDraft=b.email;form.dataset.familyId=e?.id||(opened==="families"?"new":"new-"+opened);bindRegisterPicker(form);if(Qe())familyDocumentPicker(form,e?.id)
 }function fe(e){return e.packUnit==="كرتونة"?e.contentUnit:e.packUnit}function Ut(e){return Math.round(e.quantity*(e.packUnit==="كرتونة"?e.packSize:1)*1e3)/1e3}function La(e){return y(e.quantity)+" "+e.packUnit+(e.packUnit==="كرتونة"?" \xB7 "+y(e.packSize)+" "+e.contentUnit+" للكرتونة \xB7 الإجمالي "+y(Ut(e))+" "+e.contentUnit:"")}
 function yn(){
  if(me==="money"&&!Te()||me==="products"&&!Ve())me=Ve()?"products":"money";
@@ -1043,10 +1160,17 @@ function backToList(){
  const entry=[...C.querySelectorAll('[data-action="family-open"],[data-action="campaign-open"]')].find(node=>node.dataset.key===origin.id);
  entry?.focus({preventScroll:true});
  window.scrollTo(0,origin.scroll);
-}async function Fn(){let e=E(he),t=[...C.querySelectorAll(".attendance-card")].filter(i=>i.querySelector(".attendance-select").checked);if(!t.length){N("حدّد المتطوعين الأول.");return}if(!confirm("تسجيل الغياب لـ "+y(t.length)+" متطوع؟ هيتحدّث الحضور المسجّل للمحددين."))return;let a=f("attendance").filter(i=>i.data.day===e.id),n=t.map(i=>{let s=i.dataset.person,r=a.find(o=>o.data.volunteer===s);return{id:(r==null?void 0:r.id)||crypto.randomUUID(),revision:(r==null?void 0:r.revision)||0,data:{day:e.id,date:e.data.date,volunteer:s,status:"absent",notes:i.querySelector(".attendance-note").value.trim(),...(r==null?void 0:r.data.status)==="absent"&&r.data.waived?{waived:!0}:{}}}});await Zt(n),await V("تم تسجيل الغياب للمحددين.")}function Bn(e){let t=C.querySelector("#attendance-all"),a=[...C.querySelectorAll(".attendance-select")];e===t&&a.forEach(i=>i.checked=t.checked);let n=a.filter(i=>i.checked).length;t.checked=n===a.length,t.indeterminate=n>0&&n<a.length}document.body.addEventListener("click",async e=>{var s,r;let t=e.target.closest("button[data-action]");if(!t||t.disabled)return;let{action:a,key:n}=t.dataset,i=E(n);try{switch(a){case"search-open":{const [dest,id]=n.split("|");if(!tn().includes(dest))break;if(familyPage(dest)){if(E(id)?.kind!=="family")break;switchRegister(registerOf(E(id)));ee=registerOf(E(id))}else ee=dest;z=id;if(dest==="warehouse"){me="products";workspace.findStock(E(id)?.data.name||"")}oe();if(!["warehouse","families","monthly","campaigns"].includes(dest)){const row=E(id);if(row)C.querySelector(".hero")?.insertAdjacentHTML("afterend",T("نتيجة البحث",I(row.data.name,[row.data.mobile,row.data.place,row.data.notes].filter(Boolean).join(" · "))))}break}case"family-section":{if(!familyPage(n)||!mayViewFamilies())break;switchRegister(n);ee=n}wt();break;case"nav":if(n!=="campaigns")eventFilters={};if(familyPage(n))switchRegister(n);ee=n,wt();break;case"logout":{resetFamilyFilters();workspace.findStock("");eventFilters={};window.dispatchEvent(new Event("qi-chat-exit"));pendingOpenView=null;try{sessionStorage.removeItem(openViewKey)}catch{}const prefix="family-draft-files:"+b.email+":";void Fe("readwrite",db=>{const cursor=db.openCursor();cursor.onsuccess=()=>{const row=cursor.result;if(!row)return;if(String(row.key).startsWith(prefix))row.delete();row.continue()};return cursor}).catch(()=>{});}familyResumeAccount="";L.close();try{await Vt()}finally{se=[],xe=[],b=null,z="",clearInterval(xt),pe()}break;case"refresh":await qa(),N("البيانات محدّثة.");break;case"forgot":Xa();break;case"back-login":pe();break;case"account":ba();break;case"change-password":On();break;case"copy-link":try{await navigator.clipboard.writeText(n),N("اتنسخت الرسالة. الصقها في واتساب.")}catch(o){(s=L.querySelector(".share-text"))==null||s.select(),N("حدّد اللينك وانسخه يدويًا.")}break;case"member-link":await Aa(n);break;case"drive-backfill":{t.disabled=!0;let o=0,d=0;try{for(let l=0;l<20;l++){let c=await Je("backfill");if((c==null?void 0:c.error)==="drive_not_configured")throw Error("ربط درايف لسه ما اكتملش.");if(o+=c.copied||0,d+=c.failed||0,N("اتنسخ "+y(o)+" مستند لحد دلوقتي\u2026"),!c.remaining||!c.copied)break}await V(d?"اتنسخ "+y(o)+" مستند، و"+y(d)+" ماتنسخوش. جرّب تاني بعد شوية.":o?"تم نسخ "+y(o)+" مستند لدرايف.":"كل المستندات متنسخة على درايف بالفعل.")}finally{t.disabled=!1}break}case"member-suspend":confirm("إيقاف دخول "+n+"؟ هيتقفل حسابه فورًا على كل الأجهزة، وصلاحياته تفضل محفوظة لو رجّعته.")&&(await ve("suspend",{email:n}),await V("تم إيقاف الدخول."));break;case"member-resume":await ve("resume",{email:n}),await V("تم تفعيل الدخول تاني.");break;case"close":L.close();break;case"archive-toggle":if(!R())break;Ne=!Ne;resetFamilyFilters();oe();window.scrollTo(0,0);break;case"family-documents":showFamilyDocs(i);break;
+}async function Fn(){let e=E(he),t=[...C.querySelectorAll(".attendance-card")].filter(i=>i.querySelector(".attendance-select").checked);if(!t.length){N("حدّد المتطوعين الأول.");return}if(!confirm("تسجيل الغياب لـ "+y(t.length)+" متطوع؟ هيتحدّث الحضور المسجّل للمحددين."))return;let a=f("attendance").filter(i=>i.data.day===e.id),n=t.map(i=>{let s=i.dataset.person,r=a.find(o=>o.data.volunteer===s);return{id:(r==null?void 0:r.id)||crypto.randomUUID(),revision:(r==null?void 0:r.revision)||0,data:{day:e.id,date:e.data.date,volunteer:s,status:"absent",notes:i.querySelector(".attendance-note").value.trim(),...(r==null?void 0:r.data.status)==="absent"&&r.data.waived?{waived:!0}:{}}}});await Zt(n),await V("تم تسجيل الغياب للمحددين.")}function Bn(e){let t=C.querySelector("#attendance-all"),a=[...C.querySelectorAll(".attendance-select")];e===t&&a.forEach(i=>i.checked=t.checked);let n=a.filter(i=>i.checked).length;t.checked=n===a.length,t.indeterminate=n>0&&n<a.length}document.body.addEventListener("click",async e=>{var s,r;let t=e.target.closest("button[data-action]");if(!t||t.disabled)return;let{action:a,key:n}=t.dataset,i=E(n);try{switch(a){case"search-open":{const [dest,id]=n.split("|");if(!tn().includes(dest))break;if(familyPage(dest)){if(E(id)?.kind!=="family")break;switchRegister(registerOf(E(id)));ee=registerOf(E(id))}else ee=dest;z=id;if(dest==="warehouse"){me="products";workspace.findStock(E(id)?.data.name||"")}oe();if(!["warehouse","families","monthly","bags","campaigns"].includes(dest)){const row=E(id);if(row)C.querySelector(".hero")?.insertAdjacentHTML("afterend",T("نتيجة البحث",I(row.data.name,[row.data.mobile,row.data.place,row.data.notes].filter(Boolean).join(" · "))))}break}case"family-section":{if(!familyPage(n)||!mayViewFamilies())break;switchRegister(n);ee=n}wt();break;case"nav":if(n!=="campaigns")eventFilters={};if(familyPage(n))switchRegister(n);ee=n,wt();break;case"logout":{resetFamilyFilters();workspace.findStock("");eventFilters={};window.dispatchEvent(new Event("qi-chat-exit"));pendingOpenView=null;try{sessionStorage.removeItem(openViewKey)}catch{}const prefix="family-draft-files:"+b.email+":";void Fe("readwrite",db=>{const cursor=db.openCursor();cursor.onsuccess=()=>{const row=cursor.result;if(!row)return;if(String(row.key).startsWith(prefix))row.delete();row.continue()};return cursor}).catch(()=>{});}familyResumeAccount="";L.close();try{await Vt()}finally{se=[],xe=[],b=null,z="",clearInterval(xt),pe()}break;case"refresh":await qa(),N("البيانات محدّثة.");break;case"forgot":Xa();break;case"back-login":pe();break;case"account":ba();break;case"change-password":On();break;case"copy-link":try{await navigator.clipboard.writeText(n),N("اتنسخت الرسالة. الصقها في واتساب.")}catch(o){(s=L.querySelector(".share-text"))==null||s.select(),N("حدّد اللينك وانسخه يدويًا.")}break;case"member-link":await Aa(n);break;case"drive-backfill":{t.disabled=!0;let o=0,d=0;try{for(let l=0;l<20;l++){let c=await Je("backfill");if((c==null?void 0:c.error)==="drive_not_configured")throw Error("ربط درايف لسه ما اكتملش.");if(o+=c.copied||0,d+=c.failed||0,N("اتنسخ "+y(o)+" مستند لحد دلوقتي\u2026"),!c.remaining||!c.copied)break}await V(d?"اتنسخ "+y(o)+" مستند، و"+y(d)+" ماتنسخوش. جرّب تاني بعد شوية.":o?"تم نسخ "+y(o)+" مستند لدرايف.":"كل المستندات متنسخة على درايف بالفعل.")}finally{t.disabled=!1}break}case"member-suspend":confirm("إيقاف دخول "+n+"؟ هيتقفل حسابه فورًا على كل الأجهزة، وصلاحياته تفضل محفوظة لو رجّعته.")&&(await ve("suspend",{email:n}),await V("تم إيقاف الدخول."));break;case"member-resume":await ve("resume",{email:n}),await V("تم تفعيل الدخول تاني.");break;case"close":L.close();break;case"archive-toggle":if(!R())break;Ne=!Ne;resetFamilyFilters();oe();window.scrollTo(0,0);break;case"family-documents":showFamilyDocs(i);break;
 case"related-docs":showFamilyDocs(i,true);break;
 case"documents-reload":if(Ze()&&i?.kind==="family"&&i.id===z)await Ua();break;
-case"family-open":case"campaign-open":zn(n);break;case"review-age":if(n==="16"||n==="18"){reviewAge=Number(n);oe()}break;case"family-clear":resetFamilyFilters();et="name";oe();C.querySelector("#family-search")?.focus({preventScroll:true});break;case"family-more":familyLimit+=36;C.querySelector("#family-list").innerHTML=we();break;case"family-back":case"campaign-back":eventFilters={};backToList();break;case"family-edit":if(le())openFamilyEditor(i);break;case"family-archive":{
+case"family-open":case"campaign-open":zn(n);break;case"review-age":if(n==="16"||n==="18"){reviewAge=Number(n);oe()}break;case"family-clear":resetFamilyFilters();et="name";oe();C.querySelector("#family-search")?.focus({preventScroll:true});break;case"family-move":openMove([n]);break;
+case"family-move-picked":openMove([...familyPicked]);break;
+case"family-move-to":t.disabled=true;await moveFamilies(n.split("|"),t.dataset.register);break;
+case"family-pick-start":L.close();yt.classList.remove("visible");familyPicking=true;familyPicked.clear();if(n)familyPicked.add(n);refreshCurrentScreen();break;
+case"family-pick-stop":stopPicking();refreshCurrentScreen();break;
+case"family-pick":togglePicked(n);break;
+case"family-found":{if(!familyPage(n))break;const words=at;switchRegister(n);ee=n;at=words;oe();window.scrollTo(0,0);break}
+case"family-more":familyLimit+=36;C.querySelector("#family-list").innerHTML=we();break;case"family-back":case"campaign-back":eventFilters={};backToList();break;case"family-edit":if(le())openFamilyEditor(i);break;case"family-archive":{
  if(!R()||i?.kind!=="family")break;
  const archived=!i.data.archived;
  if(!confirm(archived?"أرشفة أسرة "+i.data.name+"؟ تقدر تسترجعها من الأسر المؤرشفة.":"استرجاع أسرة "+i.data.name+" للقائمة النشطة؟"))break;
@@ -1066,7 +1190,7 @@ case"jump-target":ee="volunteers";openTarget();wt();break;
 case"target-setting":Dn();break;case"fine-toggle":{let o=!i.data.waived,d=((r=E(i.data.volunteer))==null?void 0:r.data.name)||"المتطوع";if(!confirm(o?"إلغاء غرامة غياب "+d+" يوم "+i.data.date+"؟ (اعتذر)":"ترجيع غرامة غياب "+d+" يوم "+i.data.date+"؟"))break;let l={...i.data};o?l.waived=!0:delete l.waived,await P("attendance",l,i),await V(o?"اتلغت الغرامة.":"رجعت الغرامة.");break}case"mark-bulk-absent":t.disabled=!0;try{await Fn()}finally{t.disabled=!1}break;case"attendance-entry-delete":{let o=f("attendance").find(d=>d.data.day===he&&d.data.volunteer===n);o&&confirm("حذف الحضور والملاحظة للمتطوع في اليوم ده؟")&&(await ht(o),await V("تم حذف تسجيل الحضور."));break}case"mark-present":case"mark-pending":case"mark-absent":case"mark-note":await Mn(i,a==="mark-note"?"":a.slice(5),t.closest(".attendance-card"));break;case"followup-add":if(!le()&&(!i?.data.assignee||i.data.assignee!==f("volunteer").find(o=>o.data.email===b.email)?.id))break;D("تحديث جديد عن حال الأسرة",g("date","التاريخ",F(),"date",'required max="'+F()+'"')+ne("notes","إيه الجديد؟"),async o=>{let d=o.get("notes").trim();if(!d)throw Error("اكتب التحديث الأول.");let l=f("volunteer").find(c=>!c.nameOnly&&c.data.email===b.email);await P("followup",{family:n,notes:d,date:o.get("date")||F(),author:b.email,authorName:(l==null?void 0:l.data.name)||""})});L.querySelector("form").dataset.draftScope="followup:"+b.email+":"+n;break;case"family-print":await hn(i);break;case"print-close":Na();break;case"print-now":window.print();break;case"meeting-edit":vt(i,{},!0);break;case"push-enable":t.disabled=!0;try{await Kt(),N("تم تفعيل الإشعارات على الجهاز ده."),L.open&&ba()}finally{t.disabled=!1}break;case"remove-entry":confirm("حذف البند ده من الاستمارة؟")&&t.closest("fieldset").remove();break;case"issue-goods":case"return-goods":
  if(_("warehouse")&&te("campaigns"))issueDialog(n,a==="return-goods",{lookup:E,items:Re,save:P,box:L,dialog:D,stockQty:Ut,stockUnit:fe,num:y,clean:m,input:g});
  break;case"campaign-edit":if(_("campaigns"))qn(i);break;case"receipt-goods":if(_("campaigns"))fa(i,"goods");break;case"receipt-cash":case"receipt-expense":fa(i,a.slice(8));break;case"receipt-edit":fa(E(i.data.campaign),i.data.type,i);break;case"campaign-share":{let o=Re(i);vt(null,{name:i.data.name,notes:o.map(d=>d.name+" \u2014 وصل "+y(d.available)+" "+d.unit+"، في المخزن "+y(d.warehouse)+" "+d.unit+"، الناقص "+y(d.missing)+" "+d.unit).join(`
-`)});break}case"donor-edit":En(i);break;case"volunteer-edit":Un(i);break;case"update-edit":vt(i);break;case"member-edit":In(xe.find(o=>o.email===n));break;case"demo-account":resetFamilyFilters();workspace.findStock("");eventFilters={};window.dispatchEvent(new Event("qi-chat-exit"));zt(n),z="",ee="volunteers",at="",Se="",Ne=!1,await it();break;case"demo-logo":D("اختيار لوجو للمعاينة",'<label class="full">صورة اللوجو على الجهاز<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required></label>',async o=>{let d=o.get("logo");if(!["image/png","image/jpeg","image/webp"].includes(d.type)||d.size>1e6)throw Error("اختار صورة PNG أو JPG أو WebP أقل من ١ ميجابايت.");let l=new FileReader,c=await new Promise((p,h)=>{l.onload=()=>p(l.result),l.onerror=h,l.readAsDataURL(d)});localStorage.setItem("qiyam-team-logo",c)});break;case"member-remove":confirm("حذف "+n+" من الفريق نهائيًا؟ هيتشال حسابه وصلاحياته. سجل المتطوع وحضوره يفضلوا.")&&(await ve("remove",{email:n}),await V("تم حذف العضو."));break;case"medical-edit":{let o=f("medical").find(d=>d.data.family===n);D("الحالة الصحية",g("person","الشخص المعني",o==null?void 0:o.data.person,"text",'required maxlength="180"')+ne("notes","الحالة والاحتياج الطبي",o==null?void 0:o.data.notes),async d=>P("medical",{...Z(d),family:n},o),o);break}case"aid-add":case"aid-edit":{if(!le())break;let o=a==="aid-edit"?i.data:{};D("تسجيل مساعدة",g("name","نوع المساعدة",o.name,"text",'required maxlength="180"')+g("date","التاريخ",o.date||F(),"date","required")+ne("notes","ملاحظات",o.notes),async d=>P("aid",{...Z(d),family:o.family||n},a==="aid-edit"?i:null),a==="aid-edit"?i:null);L.querySelector("form").dataset.draftScope="aid:"+b.email+":"+(o.family||n)+":"+(a==="aid-edit"?n:"new");break}case"document-add":if(Qe()&&E(z)?.kind==="family")fn(n);break;case"document-open":await An(n);break;case"document-delete":Qe()&&E(z)?.kind==="family"&&confirm("حذف المستند نهائيًا؟")&&(await na(z,n),await Ua(),N("تم حذف المستند."));break;case"record-delete":if(confirm("حذف السجل نهائيًا؟")){if(i.kind==="warehouse"&&i.data.issues?.length)throw Error("الصنف له صرف مسجل. راجع الإرجاع أولًا.");if(i.kind==="warehouse"&&f("campaign").some(o=>o.data.items.some(d=>d.catalog===i.id)))throw Error("الصنف مرتبط بفعالية. شيل الربط قبل الحذف.");if(i.kind==="campaign"&&Re(i).some(item=>item.issued>0))throw Error("في كميات منصرفة للفعالية. راجع الإرجاع قبل الحذف.");if(i.kind==="campaign"&&[...ot(i.id),...Mt()].some(o=>o.data.campaign===i.id))throw Error("الفعالية فيها حركات مسجلة. احذف الحركات أو فك ارتباطها الأول.");if(i.kind==="volunteer"&&allFamilies().some(o=>o.data.assignee===i.id))throw Error("المتطوع مسؤول متابعة لأسرة. غيّر المسؤول الأول.");if(i.kind==="region"&&se.some(o=>o.kind==="family"&&o.data.region===i.id||o.kind==="region"&&o.data.parent===i.id))throw Error("المنطقة مرتبطة بأسرة أو بمنطقة فرعية. غيّر الربط الأول.");await ht(i),await V("تم الحذف.")}break}}catch(o){N(o.message)}});document.body.addEventListener("input",e=>{if(e.target.id==="family-search"){familyLimit=36;at=e.target.value;const list=C.querySelector("#family-list");cancelAnimationFrame(familySearchFrame);familySearchFrame=requestAnimationFrame(()=>{if(list?.isConnected)list.innerHTML=we()})}});document.body.addEventListener("change",e=>{if(e.target.name==="personSort"){workspace.changePersonSort(e.target.value);refreshCurrentScreen();return}if(["family-filter","need-filter","trousseau-filter","family-sort"].includes(e.target.id))familyLimit=36;e.target.id==="family-filter"&&(Se=e.target.value,C.querySelector("#family-list").innerHTML=we()),e.target.id==="need-filter"&&(Le=e.target.value,C.querySelector("#family-list").innerHTML=we()),e.target.id==="trousseau-filter"&&(Xe=e.target.value,C.querySelector("#family-list").innerHTML=we()),e.target.id==="family-sort"&&(et=e.target.value,C.querySelector("#family-list").innerHTML=we()),(e.target.id==="period"||e.target.id==="period-board")&&(Ue=e.target.value,oe()),e.target.id==="attendance-date"&&(he=e.target.value,oe()),e.target.matches("#attendance-all,.attendance-select")&&Bn(e.target),["packUnit","contentUnit"].includes(e.target.name)&&e.target.closest("dialog")&&workspace.syncWarehouse(e.target.closest("form"))});document.addEventListener("visibilitychange",async()=>{document.hidden||!b||(await mt(),qe!=="live"&&await _a(),Ce())});document.addEventListener("close",()=>{tt&&Ce()},true);document.addEventListener("focusout",()=>{tt&&setTimeout(()=>{xa()||Ce()},300)});"serviceWorker"in navigator&&/^https?:$/.test(location.protocol)&&navigator.serviceWorker.register("sw.js").catch(()=>{});da.activity="سجل النشاط";Va.activity=Va.updates;Ka.activity=Ka.updates;da.monthly="كشف الشهريات";Ka.monthly="leaf";Va.monthly="M5 5h14v16H5z M9 3v4 M15 3v4 M5 10h14 M8 14h8 M8 17h5";da.home="الرئيسية";Va.home=Va.families;Ka.home=Ka.families;
+`)});break}case"donor-edit":En(i);break;case"volunteer-edit":Un(i);break;case"update-edit":vt(i);break;case"member-edit":In(xe.find(o=>o.email===n));break;case"demo-account":resetFamilyFilters();workspace.findStock("");eventFilters={};window.dispatchEvent(new Event("qi-chat-exit"));zt(n),z="",ee="volunteers",at="",Se="",Ne=!1,await it();break;case"demo-logo":D("اختيار لوجو للمعاينة",'<label class="full">صورة اللوجو على الجهاز<input name="logo" type="file" accept="image/png,image/jpeg,image/webp" required></label>',async o=>{let d=o.get("logo");if(!["image/png","image/jpeg","image/webp"].includes(d.type)||d.size>1e6)throw Error("اختار صورة PNG أو JPG أو WebP أقل من ١ ميجابايت.");let l=new FileReader,c=await new Promise((p,h)=>{l.onload=()=>p(l.result),l.onerror=h,l.readAsDataURL(d)});localStorage.setItem("qiyam-team-logo",c)});break;case"member-remove":confirm("حذف "+n+" من الفريق نهائيًا؟ هيتشال حسابه وصلاحياته. سجل المتطوع وحضوره يفضلوا.")&&(await ve("remove",{email:n}),await V("تم حذف العضو."));break;case"medical-edit":{let o=f("medical").find(d=>d.data.family===n);D("الحالة الصحية",g("person","الشخص المعني",o==null?void 0:o.data.person,"text",'required maxlength="180"')+ne("notes","الحالة والاحتياج الطبي",o==null?void 0:o.data.notes),async d=>P("medical",{...Z(d),family:n},o),o);break}case"aid-add":case"aid-edit":{if(!le())break;let o=a==="aid-edit"?i.data:{};D("تسجيل مساعدة",g("name","نوع المساعدة",o.name,"text",'required maxlength="180"')+g("date","التاريخ",o.date||F(),"date","required")+ne("notes","ملاحظات",o.notes),async d=>P("aid",{...Z(d),family:o.family||n},a==="aid-edit"?i:null),a==="aid-edit"?i:null);L.querySelector("form").dataset.draftScope="aid:"+b.email+":"+(o.family||n)+":"+(a==="aid-edit"?n:"new");break}case"document-add":if(Qe()&&E(z)?.kind==="family")fn(n);break;case"document-open":await An(n);break;case"document-delete":Qe()&&E(z)?.kind==="family"&&confirm("حذف المستند نهائيًا؟")&&(await na(z,n),await Ua(),N("تم حذف المستند."));break;case"record-delete":if(confirm("حذف السجل نهائيًا؟")){if(i.kind==="warehouse"&&i.data.issues?.length)throw Error("الصنف له صرف مسجل. راجع الإرجاع أولًا.");if(i.kind==="warehouse"&&f("campaign").some(o=>o.data.items.some(d=>d.catalog===i.id)))throw Error("الصنف مرتبط بفعالية. شيل الربط قبل الحذف.");if(i.kind==="campaign"&&Re(i).some(item=>item.issued>0))throw Error("في كميات منصرفة للفعالية. راجع الإرجاع قبل الحذف.");if(i.kind==="campaign"&&[...ot(i.id),...Mt()].some(o=>o.data.campaign===i.id))throw Error("الفعالية فيها حركات مسجلة. احذف الحركات أو فك ارتباطها الأول.");if(i.kind==="volunteer"&&allFamilies().some(o=>o.data.assignee===i.id))throw Error("المتطوع مسؤول متابعة لأسرة. غيّر المسؤول الأول.");if(i.kind==="region"&&se.some(o=>o.kind==="family"&&o.data.region===i.id||o.kind==="region"&&o.data.parent===i.id))throw Error("المنطقة مرتبطة بأسرة أو بمنطقة فرعية. غيّر الربط الأول.");await ht(i),await V("تم الحذف.")}break}}catch(o){N(o.message)}});document.body.addEventListener("input",e=>{if(e.target.id==="family-search"){familyLimit=36;at=e.target.value;const list=C.querySelector("#family-list");cancelAnimationFrame(familySearchFrame);familySearchFrame=requestAnimationFrame(()=>{if(list?.isConnected)list.innerHTML=we()})}});document.body.addEventListener("change",e=>{if(e.target.name==="personSort"){workspace.changePersonSort(e.target.value);refreshCurrentScreen();return}if(["family-filter","need-filter","trousseau-filter","family-sort"].includes(e.target.id))familyLimit=36;e.target.id==="family-filter"&&(Se=e.target.value,C.querySelector("#family-list").innerHTML=we()),e.target.id==="need-filter"&&(Le=e.target.value,C.querySelector("#family-list").innerHTML=we()),e.target.id==="trousseau-filter"&&(Xe=e.target.value,C.querySelector("#family-list").innerHTML=we()),e.target.id==="family-sort"&&(et=e.target.value,C.querySelector("#family-list").innerHTML=we()),(e.target.id==="period"||e.target.id==="period-board")&&(Ue=e.target.value,oe()),e.target.id==="attendance-date"&&(he=e.target.value,oe()),e.target.matches("#attendance-all,.attendance-select")&&Bn(e.target),["packUnit","contentUnit"].includes(e.target.name)&&e.target.closest("dialog")&&workspace.syncWarehouse(e.target.closest("form"))});document.addEventListener("visibilitychange",async()=>{document.hidden||!b||(await mt(),qe!=="live"&&await _a(),Ce())});document.addEventListener("close",()=>{tt&&Ce()},true);document.addEventListener("focusout",()=>{tt&&setTimeout(()=>{xa()||Ce()},300)});"serviceWorker"in navigator&&/^https?:$/.test(location.protocol)&&navigator.serviceWorker.register("sw.js").catch(()=>{});da.activity="سجل النشاط";Va.activity=Va.updates;Ka.activity=Ka.updates;da.bags="الشنطة الصغيرة";Ka.bags="rose";Va.bags=registers.bags.icon;da.monthly="كشف الشهريات";Ka.monthly="leaf";Va.monthly="M5 5h14v16H5z M9 3v4 M15 3v4 M5 10h14 M8 14h8 M8 17h5";da.home="الرئيسية";Va.home=Va.families;Ka.home=Ka.families;
 const dailyWork=teamWork({records:f,byId:E,can:_,ownEmail:()=>b.email,targets:()=>ue,dialog:D,button:u,select:M,input:g,notes:ne,clean:m,line:I,panel:T,num:y,money:Y,date:F,save:P,stockQty:Ut,unit:fe,eventStock:Re});
 const openAssistant=installAssistant({canPay:()=>_("money"),savePayment,date:F,refresh:async()=>{await nt();oe()},box:L,records:f,pages:tn,viewer:()=>b,targets:()=>ue,canMoney:Te,canProducts:Ve,editFamily:le,attendance:bt,eventStock:Re,stockCaption:La,moneyRows:Mt,balance:wn,money:Y,num:y});
 const workspace=workspaceFeatures({dailyWork,eventStock:Re,openAssistant,refreshStock:async()=>{await nt();oe()},notify:N,named:B,records:f,num:y,stockQuantity:Ut,stockUnit:fe,line:I,clean:m,stockCaption:La,actions:U,button:u,deleteButton:K,moneyValue:Y,byId:E,select:M,input:g,asObject:Z,dialog:D,units:pa,box:L,saveRecord:P,panel:T,visiblePages:tn,canProducts:Ve,canMoney:Te,admin:R,sideLabels:da,hero:X,empty:ce,stat:ae,cash:wn,moneyRows:Mt,getViewer:()=>b,getMembers:()=>xe,editStock:()=>_("warehouse"),editMeeting:()=>_("updates"),targets:()=>ue,personTarget:id=>ue.find(x=>x.volunteer===id)?.target??500});

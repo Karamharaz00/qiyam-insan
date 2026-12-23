@@ -237,7 +237,7 @@ function upcomingMeeting(meeting){
     '</div>'+dashboardArt('meeting')+'</section>';
 }
 const sectionArt={
- warehouse:'warehouse',families:'families',monthly:'families',campaigns:'campaigns',donors:'donors',
+ warehouse:'warehouse',families:'families',monthly:'families',bags:'campaigns',campaigns:'campaigns',donors:'donors',
  volunteers:'volunteers',chat:'chat',updates:'updates',access:'access',activity:'activity'
 };
 function sectionCarousel(pages){
@@ -399,7 +399,7 @@ document.addEventListener('change',({target})=>{
 
 function organizeFamily(form){
  const grid=form.querySelector(':scope > .form-grid'),actions=form.querySelector('.dialog-actions');
- const docs=form.querySelector('.family-attachments'),scan=form.querySelector('.scan-bar');
+ const docs=form.querySelector('.family-attachments'),scan=form.querySelector('.scan-bar'),register=form.querySelector('.register-pick');
  const groups=[
   ['ولي الأمر والتواصل',['name','mobile','whatsapp','nationalId','relation','marital','job']],
   ['الأب والأطفال',['father','deathDate','familySize']],
@@ -417,6 +417,7 @@ function organizeFamily(form){
  }
  const pages=groups.map(([title,fields],i)=>{
    const step=document.createElement('section');step.className='case-step full form-grid';step.setAttribute('aria-label',title);
+   if(!i&&register)step.append(register);
    if(!i&&scan){scan.classList.add('full');step.append(scan)}
    for(const key of fields){
      const field=form.elements.namedItem(key)?.closest('label');
@@ -443,7 +444,7 @@ function organizeFamily(form){
  function preview(){
    const value=name=>{const field=form.elements.namedItem(name);return field?.selectedOptions?.[0]?.value?field.selectedOptions[0].textContent:field?.value?.trim()};
    const kids=[...entries.querySelectorAll('[name=childName]')].map(input=>input.value.trim()).filter(Boolean);
-   const values=[[value('name'),value('mobile'),value('whatsapp')],[value('father'),...kids],[value('address'),value('house'),value('income')],[value('needs'),value('healthNotes')]];
+   const values=[[value('name'),value('familyRegister'),value('mobile'),value('whatsapp')],[value('father'),...kids],[value('address'),value('house'),value('income')],[value('needs'),value('healthNotes')]];
    review.replaceChildren(...values.map((items,i)=>{
      const row=btn('',()=>show(i),'review-line');
      const head=document.createElement('strong'),sub=document.createElement('span');
@@ -551,11 +552,11 @@ function navigation(){
  compactFilters(main);
  const sortEvents=main.querySelector('[name=eventSort]');
  if(sortEvents){sortEvents.dispatchEvent(new Event('change',{bubbles:true}));filterEventStock()}
- if(['families','monthly','warehouse','campaigns'].includes(current)){
+ if(['families','monthly','bags','warehouse','campaigns'].includes(current)){
    ask.hidden=true;
    ask.remove();
  }
- if(current==='monthly')nav.querySelector('[data-key="families"]')?.classList.add('selected-register');
+ if(current==='monthly'||current==='bags')nav.querySelector('[data-key="families"]')?.classList.add('selected-register');
  if(tools){tools.insertAdjacentHTML('afterbegin',"<button type=\"button\" data-theme-switch aria-label=\"الوضع الداكن\" title=\"تبديل المظهر\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"><path class=\"moon\" d=\"M20.2 14.2A8.6 8.6 0 019.8 3.8a8.8 8.8 0 1010.4 10.4Z\"/><g class=\"sun\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></g></svg></button>");tools.firstElementChild.setAttribute('aria-pressed',String(document.documentElement.dataset.theme==='dark'))}
  if(tools){
    const menu=document.createElement('details');menu.className='team-tools';

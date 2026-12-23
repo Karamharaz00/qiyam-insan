@@ -76,7 +76,7 @@ export function installAssistant({canPay,savePayment,date,refresh,box,records,pa
  let thread=[],threadOwner='';
  function context(current){
   const v=viewer()||{},lines=[];
-  const pageNames={home:'الرئيسية',warehouse:'المخزن',families:'الأسر',campaigns:'الفعاليات',donors:'المتبرعون',volunteers:'المتطوعون',chat:'الشات',updates:'تحديثات الفريق',access:'الصلاحيات',activity:'سجل النشاط'};
+  const pageNames={home:'الرئيسية',warehouse:'المخزن',families:'الأسر',monthly:'كشف الشهريات',bags:'الشنطة الصغيرة',campaigns:'الفعاليات',donors:'المتبرعون',volunteers:'المتطوعون',chat:'الشات',updates:'تحديثات الفريق',access:'الصلاحيات',activity:'سجل النشاط'};
   lines.push('الدور: '+(v.role==='admin'?'أدمن':'عضو')+' · الأقسام المتاحة: '+pages().map(p=>pageNames[p]||p).join('، ')+' · الصفحة المفتوحة: '+(pageNames[current]||current||'الرئيسية'));
   const me=records('volunteer').find(r=>r.data.email&&r.data.email===v.email);
   if(me)lines.push('اسمه: '+me.data.name);

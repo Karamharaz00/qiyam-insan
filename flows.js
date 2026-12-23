@@ -1,4 +1,4 @@
-import {ageDetails,timeLeft,childLabel} from './family-age.js';
+import {ageDetails,timeLeft} from './family-age.js';
 import {portionLabel,round3,planPaid} from './distribution.js';
 // Shared by the family desk, stock room and campaign views. No writes or remote reads here.
 
@@ -34,14 +34,23 @@ export function latestByFamily(rows){
  }
  return map;
 }
+// What a family file must have. The same list drives the red line on the card, the "بيانات ناقصة" filter and the file page.
 export function gaps(data){
- const clean=val=>String(val??'').trim();
- const fields=[];
- if(!clean(data.name))fields.push(['name','الاسم']);
- if(!clean(data.mobile)&&!clean(data.whatsapp))fields.push(['mobile','التليفون']);
- if(!clean(data.nationalId))fields.push(['nationalId','الرقم القومي']);
-
- if(!clean(data.address))fields.push(['address','العنوان']);
+ const clean=val=>String(val??'').replace(/[\s.،,_–—-]+/g,'');
+ const fields=[],need=(key,label,missing)=>{if(missing)fields.push([key,label])};
+ const kids=data.children||[],undated=kids.filter(kid=>!/^\d{4}-\d\d-\d\d/.test(kid.birthday||'')).length;
+ need('name','الاسم',!clean(data.name));
+ need('mobile','التليفون',!clean(data.mobile)&&!clean(data.whatsapp));
+ need('nationalId','الرقم القومي',!clean(data.nationalId));
+ need('father','اسم الأب',!clean(data.father));
+ need('address','العنوان',!clean(data.address));
+ need('house','نوع السكن',!clean(data.house));
+ need('rent','قيمة الإيجار',data.house==='إيجار'&&!/[\d٠-٩۰-۹]/.test(data.rent||''));
+ const support=[data.pension,data.income].join(' ').replace(/لا ?يوجد معاش/g,'');
+ need('pension','الدخل أو المعاش',!clean(data.pension)&&!clean(data.income));
+ need('pension','قيمة المعاش',/تكافل|معاش|تأمين/.test(support)&&!/تنتظر|مستني/.test(support)&&!/[\d٠-٩۰-۹]/.test(support));
+ need('children','الأطفال',!kids.length);
+ need('birthday',undated===1?(kids.length===1?'ميلاد الطفل':'ميلاد طفل'):undated===2?'ميلاد طفلين':'ميلاد '+num(undated)+(undated<11?' أطفال':' طفل'),undated>0);
  return fields;
 }
 function day(value){
@@ -50,18 +59,59 @@ function day(value){
  if(isNaN(date))return esc(value);
  return new Intl.DateTimeFormat('ar-EG',{day:'numeric',month:'long',year:'numeric',timeZone:'Africa/Cairo'}).format(date);
 }
-export function familyRow(row,limit,date,count,contact,review,docs){
- const d=row.data,missing=gaps(d),{ages}=ageDetails(d,date);
- return `<article class="family-tile"><button type="button" class="flow-family" data-action="family-open" data-key="${esc(row.id)}">
-   <span class="family-card-head"><span class="family-card-names">
-     <span class="family-title"><strong>${esc(d.name||'بدون اسم')}</strong></span>
-     <span class="family-father">الأب · ${esc(d.father||'غير مسجّل')}</span>
-     <span class="until">${timeLeft(d,limit,date)}</span>
-   </span>${docs?'<guardian-thumbnail><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="24" cy="16" r="8"/><path d="M8 41a16 14 0 0 1 32 0"/></svg></guardian-thumbnail>':''}</span>
-   <span class="kids-line"><b>${esc(count)}</b>${(d.children||[]).map((kid,i)=>`<span class="child-chip">${esc(childLabel(kid,ages[i]))}</span>`).join('')}</span>
-   <span class="address-line">${glyph('pin')}${esc([d.address,d.landmark].filter(Boolean).join('، ')||'العنوان غير مسجّل')}</span>
-   ${review&&missing.length?`<span class="flow-gap">${glyph('alert')}ناقص ${esc(missing.map(v=>v[1]).join('، '))}</span>`:''}</button>
-   <footer>${contact||'<span>التليفون غير مسجّل</span>'}${docs?button('المستندات','family-documents',row.id,'soft','notes'):button('فتح الملف','family-open',row.id,'soft')}</footer></article>`;
+// The three questions a volunteer asks before opening a file, always in the same place on every card.
+const plain=v=>String(v??'').replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)&15)).trim();
+const nothing=v=>/^(?:لا ?يوجد|مفيش|لا|0|[.\-–—_\s]*)$/.test(v);
+const pounds=v=>num(v)+' ج';
+function amount(text,least=1){
+ const found=(text.replace(/(\d)[,،](?=\d{3})/g,'$1').match(/\d+(?:\.\d+)?/g)||[]).map(Number).filter(n=>n>=least);
+ return found.length===1?pounds(found[0]):found.length?found.map(n=>num(n)).join(' / ')+' ج':'';
+}
+export function incomeFact(d){
+ const pension=plain(d.pension),income=plain(d.income),none=v=>nothing(v)||/^لا ?يوجد معاش$/.test(v);
+ const all=[pension,income].filter(v=>!none(v)).join(' ');
+ const kind=/تكافل/.test(all)?'تكافل وكرامة':/معاش/.test(all)||!none(pension)?'معاش':/تأمين/.test(all)?'تأمين':'';
+ const value=(none(pension)?'':amount(pension,50))||(none(income)?'':amount(income,50));
+ if(value)return [value,kind];
+ if(all)return kind==='تكافل وكرامة'?['تكافل وكرامة','المبلغ مش مكتوب']:none(pension)&&pension?['من غير معاش',income]:[all,''];
+ return pension||income?['لا يوجد','','low']:['غير مسجّل','','blank'];
+}
+export function homeFact(d){
+ const house=String(d.house||'').trim(),rent=plain(d.rent);
+ if(!house)return ['غير مسجّل','','blank'];
+ return [house,house==='إيجار'?(nothing(rent)?'':amount(rent))||'المبلغ مش مكتوب':''];
+}
+function kidsFact(d,date,count){
+ const kids=d.children||[];
+ if(!kids.length)return ['مفيش','','blank'];
+ const typed=kid=>{const v=plain(kid.age);return /^\d{1,2}(?:\.\d+)?$/.test(v)?Math.floor(+v):null};
+ const ages=ageDetails(d,date).ages.map((age,i)=>age??typed(kids[i])).filter(age=>age!==null).sort((a,b)=>a-b);
+ if(!ages.length)return [count,'السن مش مكتوب'];
+ const first=ages[0],last=ages[ages.length-1];
+ return [count,first===last?(first?first===1?'سنة':first===2?'سنتين':num(first)+(first<11?' سنين':' سنة'):'أقل من سنة'):num(first)+' – '+num(last)+' سنة'];
+}
+const cardIcons={
+ call:'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2',
+ move:'M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8'
+};
+Object.assign(icons,cardIcons);
+export function familyCard(row,{limit,date,docs,move,picking,picked,kids,phone,urgent}){
+ const d=row.data,id=esc(row.id),missing=gaps(d);
+ const fact=(label,[value,note,tone])=>`<span class="fam-fact ${tone||''}"><small>${label}</small><b${/\d|[٠-٩]/.test(value)||value.length<8?'':' class="words"'}>${esc(value)}</b><small>${esc(note||'')}</small></span>`;
+ const place=[d.address,d.landmark].map(v=>String(v||'').trim()).filter(v=>!nothing(v)).join('، ');
+ const flags=[urgent&&'<span class="hot">عاجل</span>',d.trousseau==='yes'&&'<span class="kit">شوار بنت</span>'].filter(Boolean).join('');
+ const face='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="24" cy="16" r="8"/><path d="M8 41a16 14 0 0 1 32 0"/></svg>';
+ return `<article class="fam"><button type="button" class="flow-family fam-open" data-action="${picking?'family-pick':'family-open'}" data-key="${id}"${picking?` aria-pressed="${!!picked}"`:''}>
+   <span class="fam-top">${docs?`<guardian-thumbnail>${face}</guardian-thumbnail>`:''}<span class="fam-who">
+     <span class="fam-name"><strong>${esc(d.name||'بدون اسم')}</strong></span>
+     <span class="fam-line"><span>الأب: ${esc(d.father||'غير مسجّل')}</span></span>
+     <span class="fam-line">${glyph('pin')}<span>${esc(place||'العنوان غير مسجّل')}</span></span></span></span>
+   ${flags?`<span class="fam-flags">${flags}</span>`:''}
+   <span class="fam-facts">${fact('الأطفال',kidsFact(d,date,kids))}${fact('السكن',homeFact(d))}${fact('الدخل',incomeFact(d))}</span>
+   <span class="fam-state ${missing.length?'gap':'full'}">${missing.length?'<span>ناقص: '+esc(missing.map(v=>v[1]).join('، '))+'</span>':glyph('check')+'البيانات كاملة'}${ageDetails(d,date).partial?'':`<span class="until">${timeLeft(d,limit,date)}</span>`}</span></button>
+   ${picking?'':`<footer>${phone?.href?`<a class="fam-act" href="${esc(phone.href)}" aria-label="اتصال ${esc(phone.text)}">${glyph('call')}<bdi dir="ltr">${esc(phone.text)}</bdi></a>`:`<span class="fam-act off">${phone?`<bdi dir="ltr">${esc(phone.text)}</bdi>`:'مفيش تليفون'}</span>`}
+   ${docs?`<button type="button" class="fam-act" data-action="family-documents" data-key="${id}">${glyph('notes')}مستندات</button>`:''}
+   ${move?`<button type="button" class="fam-act" data-action="family-move" data-key="${id}">${glyph('move')}نقل</button>`:''}</footer>`}</article>`;
 }
 export function familyActions(row,edit,follow,latestAid,lastNote){
  const missing=gaps(row.data);
