@@ -216,7 +216,7 @@
 .case-portrait svg{width:42%;height:auto}
 .case-portrait button{display:block;width:100%;height:100%;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
 .case-portrait button:has(img){cursor:zoom-in}
-.case-portrait img{display:block;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+.case-portrait img{background:#fff;display:block;width:100%;height:100%;object-fit:cover;object-position:center 30%}
 .case-portrait:focus-within{outline:3px solid white;outline-offset:3px}
 @media(hover:hover){.case-portrait:has(button:hover){border-color:white;box-shadow:0 0 0 3px #ffffff30}}
 @media print{.case-portrait{display:none}}
@@ -249,7 +249,7 @@
 .fam-top{display:flex;gap:12px;min-width:0}
 .fam guardian-thumbnail{display:grid;place-items:center;flex:none;width:62px;height:76px;border-radius:14px;background:var(--leaf-soft);color:var(--leaf-ink);overflow:hidden}
 .fam guardian-thumbnail svg{width:44%;opacity:.55}
-.fam guardian-thumbnail img{display:block;width:100%;height:100%;object-fit:cover}
+.fam guardian-thumbnail img{background:#fff;display:block;width:100%;height:100%;object-fit:cover}
 .fam-who{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 .fam-name{display:flex;align-items:flex-start;gap:8px}
 .fam-name strong{flex:1;min-width:0;font-size:1.0625rem;font-weight:650;line-height:1.5;color:var(--ink);overflow-wrap:anywhere}

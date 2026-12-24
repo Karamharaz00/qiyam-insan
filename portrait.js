@@ -48,7 +48,18 @@ async function visionFrame(){
  }catch{port.postMessage({ready:false})}
 }
 
-let engine,serial=0;
+let engine,serial=0,retryAfter=0;
+// A temporary download failure should not disable white portraits for the entire session.
+function getEngine(){
+ if(engine)return engine;
+ if(Date.now()<retryAfter)return null;
+ engine=startEngine().catch(()=>null).then(analyze=>{
+   if(!analyze){engine=null;retryAfter=Date.now()+15000}
+   return analyze;
+ });
+ return engine;
+}
+window.addEventListener("online",()=>{retryAfter=0});
 function startEngine(){
  return new Promise(resolve=>{
    const frame=document.createElement("iframe");
@@ -134,7 +145,7 @@ export async function preview(img,valid){
    const ctx=source.getContext("2d");
    ctx.drawImage(img,0,0,source.width,source.height);
    img=null; // Do not hold a full-resolution document while the models load.
-   const analyze=await (engine??=startEngine());
+   const analyze=await getEngine();
    if(!analyze||!valid())return null;
    const result=await analyze(ctx.getImageData(0,0,source.width,source.height));
    return valid()?compose(source,result):null;

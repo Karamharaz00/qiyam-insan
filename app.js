@@ -729,12 +729,17 @@ function drainPortraits(){
    fillPortrait(slot).finally(()=>{activePortraits--;drainPortraits()});
  }
 }
-// Keep the existing photo visible while local framing starts, or if it is unavailable.
+// The small fallback is only for list cards. The file page works from the original.
 async function portraitPreview(img,valid){
  try{
    const {preview}=await import("./portrait.js");
    return await preview(img,valid);
  }catch{return null}
+}
+function rememberPortrait(id,entry){
+ portraitCache.delete(id);
+ portraitCache.set(id,entry);
+ if(portraitCache.size>24)portraitCache.delete(portraitCache.keys().next().value);
 }
 async function smallPortrait(id,name,valid){
  const file=await gt(id,name);
@@ -749,47 +754,64 @@ async function smallPortrait(id,name,valid){
    canvas.width=160;canvas.height=200;
    const scale=Math.max(160/img.naturalWidth,200/img.naturalHeight);
    const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
-   canvas.getContext("2d").drawImage(img,(160-w)/2,(200-h)*.3,w,h);
+   const ctx=canvas.getContext("2d");
+   ctx.fillStyle="#fff";
+   ctx.fillRect(0,0,160,200);
+   ctx.drawImage(img,(160-w)/2,(200-h)*.3,w,h);
+   // Snapshot the decoded original before releasing its URL, even on a cold module load.
    const normal=canvas.toDataURL("image/png");
-   return {normal,framed:portraitPreview(img,valid)};
+   const module=await import("./portrait.js").catch(()=>null);
+   if(!valid())return;
+   return {normal,framed:module?module.preview(img,valid):Promise.resolve(null)};
  }finally{URL.revokeObjectURL(file.url)}
 }
-// Share one download between a visible card and its file. Never retain originals or object URLs.
 function previewFor(id,name){
  const saved=portraitCache.get(id);
- if(saved?.name===name){
-  portraitCache.delete(id);portraitCache.set(id,saved);
+ if(saved?.name===name&&(!saved.retryAt||Date.now()<saved.retryAt)){
+  rememberPortrait(id,saved);
   return saved.promise;
  }
  const entry={name},viewer=fileViewer;
  const valid=()=>viewer===fileViewer&&Ze()&&portraitCache.get(id)===entry&&E(id)?.kind==="family";
- portraitCache.set(id,entry);
- if(portraitCache.size>24)portraitCache.delete(portraitCache.keys().next().value);
- entry.promise=smallPortrait(id,name,valid).catch(error=>{
+ rememberPortrait(id,entry);
+ entry.promise=smallPortrait(id,name,valid).then(src=>{
+  if(src)src.framed.then(white=>{
+   // A failed model load must not permanently replace the white portrait with a crop.
+   if(white)entry.white=src.normal=white;
+   else entry.retryAt=Date.now()+15000;
+  });
+  return src;
+ }).catch(error=>{
   if(portraitCache.get(id)===entry)portraitCache.delete(id);
   throw error;
  });
  return entry.promise;
 }
-async function displayPreview(container,id,name,valid){
- const src=await previewFor(id,name);
- if(!valid()||!src)return;
- const img=new Image();
- img.alt="صورة الأم أو ولي الأمر";
- img.src=src.normal;
- container.replaceChildren(img);
- src.framed.then(framed=>{
-  if(framed&&valid()&&container.contains(img))img.src=framed;
- });
-}
 async function fillPortrait(slot){
  const id=slot.closest(".flow-family")?.dataset.key,user=fileViewer;
  const valid=()=>slot.isConnected&&user&&user===fileViewer&&Ze()&&familyPage(ee)&&!z&&E(id)?.kind==="family"&&registerOf(E(id))===ee;
  if(!id||!valid())return;
- const name=familyFiles.get(id)?.photo;
- if(!name)return;
- try{await displayPreview(slot,id,name,valid)}
- catch{
+ const entry=familyFiles.get(id);
+ if(!entry)return; // Batch in progress. Cards will be refreshed on completion.
+ try{
+  let name=entry.photo;
+  if(!entry.docs){
+   // Fall back to the previous permission-checked listing for this visible card only.
+   const files=await Ge(id);
+   if(!valid()||familyFiles.get(id)!==entry)return;
+   name=files.map(We).filter(doc=>doc.type==="photo").pop()?.name;
+  }
+  if(!name){slot.title="لا توجد صورة متاحة";return}
+  const src=await previewFor(id,name);
+  if(!valid()||!src)return;
+  const img=new Image();
+  img.alt="صورة الأم أو ولي الأمر";
+  img.src=src.normal;
+  slot.replaceChildren(img);
+  src.framed.then(white=>{
+   if(white&&valid()&&slot.contains(img)&&img.src!==white)img.src=white;
+  });
+ }catch{
   if(!valid())return;
   slot.textContent="تعذّر تحميل الصورة";
   slot.classList.add("failed");
@@ -812,15 +834,45 @@ async function showGuardianPhoto(slot,familyId,docs,valid){
    slot.innerHTML='<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="24" cy="16" r="8"/><path d="M8 41a16 14 0 0 1 32 0"/></svg><span>بدون صورة</span>';
    return;
  }
- const button=document.createElement("button");
- button.type="button";
- button.dataset.action="document-open";
- button.dataset.key=photo.name;
- button.setAttribute("aria-label","تكبير صورة الأم أو ولي الأمر");
- button.textContent="تحميل…";
- slot.replaceChildren(button);
- try{await displayPreview(button,familyId,photo.name,valid)}
- catch{if(valid())portraitRetry(slot,familyId)}
+ if(!valid())return;
+ function mount(img){
+   const button=document.createElement("button");
+   button.type="button";
+   button.dataset.action="document-open";
+   button.dataset.key=photo.name;
+   button.setAttribute("aria-label","تكبير صورة الأم أو ولي الأمر");
+   button.append(img);
+   slot.replaceChildren(button);
+ }
+ // Only the completed 240 × 300 white version is shared with the detail view.
+ const saved=portraitCache.get(familyId);
+ const img=new Image();
+ img.alt="صورة الأم أو ولي الأمر";
+ if(saved?.name===photo.name&&saved.white){
+   img.src=saved.white;
+   mount(img);
+   return;
+ }
+ let file;
+ try{
+   file=await gt(familyId,photo.name);
+   if(!valid())return;
+   if(!file.image)throw Error("تعذر عرض الصورة");
+   img.src=file.url;
+   await img.decode();
+   if(!valid())return;
+   mount(img);
+   const framed=await portraitPreview(img,valid);
+   if(framed&&valid()&&slot.contains(img)){
+     img.src=framed;
+     // Reuse a successful white preview when returning to the directory, never a raw photo.
+     rememberPortrait(familyId,{name:photo.name,white:framed,promise:Promise.resolve({normal:framed,framed:Promise.resolve(framed)})});
+   }
+ }catch{
+   if(valid())portraitRetry(slot,familyId);
+ }finally{
+   if(file)URL.revokeObjectURL(file.url);
+ }
 }
 function portraitRetry(slot,id){
  if(slot)slot.innerHTML='<button type="button" data-action="documents-reload" data-key="'+m(id)+'" aria-label="إعادة تحميل صورة الأم أو ولي الأمر">تعذّر التحميل<br>جرّب تاني</button>';
