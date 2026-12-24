@@ -25,7 +25,7 @@ function button(text,action,key='',kind='',icon=''){
 }
 export function meters(field,groups,chosen){
  return `<div class="flow-meters" role="group" aria-label="اختيارات سريعة">${groups.map(([key,name,count,tone])=>
-   `<button type="button" data-meter="${field}" data-value="${key}" class="${tone||''}" aria-pressed="${chosen===key}"><b>${num(count)}</b>${name}</button>`).join('')}</div>`;
+   `<button type="button" data-meter="${field}" data-value="${key}" class="${tone||''}" aria-pressed="${chosen===key}"><b>${count==null?"…":num(count)}</b>${name}</button>`).join('')}</div>`;
 }
 export function latestByFamily(rows){
  const map=new Map();
@@ -81,11 +81,11 @@ export function homeFact(d){
  if(!house)return ['غير مسجّل','','blank'];
  return [house,house==='إيجار'?(nothing(rent)?'':amount(rent))||'المبلغ مش مكتوب':''];
 }
-function kidsFact(d,date,count){
+function kidsFact(d,agesByChild,count){
  const kids=d.children||[];
  if(!kids.length)return ['مفيش','','blank'];
  const typed=kid=>{const v=plain(kid.age);return /^\d{1,2}(?:\.\d+)?$/.test(v)?Math.floor(+v):null};
- const ages=ageDetails(d,date).ages.map((age,i)=>age??typed(kids[i])).filter(age=>age!==null).sort((a,b)=>a-b);
+ const ages=agesByChild.map((age,i)=>age??typed(kids[i])).filter(age=>age!==null).sort((a,b)=>a-b);
  if(!ages.length)return [count,'السن مش مكتوب'];
  const first=ages[0],last=ages[ages.length-1];
  return [count,first===last?(first?first===1?'سنة':first===2?'سنتين':num(first)+(first<11?' سنين':' سنة'):'أقل من سنة'):num(first)+' – '+num(last)+' سنة'];
@@ -95,8 +95,8 @@ const cardIcons={
  move:'M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8'
 };
 Object.assign(icons,cardIcons);
-export function familyCard(row,{limit,date,docs,move,picking,picked,kids,phone,urgent}){
- const d=row.data,id=esc(row.id),missing=gaps(d);
+export function familyCard(row,{limit,date,docs,move,picking,picked,kids,phone,urgent,fileState,ages=ageDetails(row.data,date),missing=gaps(row.data)}){
+ const d=row.data,id=esc(row.id);
  const fact=(label,[value,note,tone])=>`<span class="fam-fact ${tone||''}"><small>${label}</small><b${/\d|[٠-٩]/.test(value)||value.length<8?'':' class="words"'}>${esc(value)}</b><small>${esc(note||'')}</small></span>`;
  const place=[d.address,d.landmark].map(v=>String(v||'').trim()).filter(v=>!nothing(v)).join('، ');
  const flags=[urgent&&'<span class="hot">عاجل</span>',d.trousseau==='yes'&&'<span class="kit">شوار بنت</span>'].filter(Boolean).join('');
@@ -107,8 +107,9 @@ export function familyCard(row,{limit,date,docs,move,picking,picked,kids,phone,u
      <span class="fam-line"><span>الأب: ${esc(d.father||'غير مسجّل')}</span></span>
      <span class="fam-line">${glyph('pin')}<span>${esc(place||'العنوان غير مسجّل')}</span></span></span></span>
    ${flags?`<span class="fam-flags">${flags}</span>`:''}
-   <span class="fam-facts">${fact('الأطفال',kidsFact(d,date,kids))}${fact('السكن',homeFact(d))}${fact('الدخل',incomeFact(d))}</span>
-   <span class="fam-state ${missing.length?'gap':'full'}">${missing.length?'<span>ناقص: '+esc(missing.map(v=>v[1]).join('، '))+'</span>':glyph('check')+'البيانات كاملة'}${ageDetails(d,date).partial?'':`<span class="until">${timeLeft(d,limit,date)}</span>`}</span></button>
+   <span class="fam-facts">${fact('الأطفال',kidsFact(d,ages.ages,kids))}${fact('السكن',homeFact(d))}${fact('الدخل',incomeFact(d))}</span>
+   <span class="fam-state ${missing.length?'gap':'full'}">${missing.length?'<span>ناقص: '+esc(missing.map(v=>v[1]).join('، '))+'</span>':glyph('check')+'بيانات الاستمارة كاملة'}${ages.partial?'':`<span class="until">${timeLeft(d,limit,date,ages)}</span>`}</span>
+   ${docs&&fileState?`<span class="fam-files" data-tone="${fileState.tone}">${glyph(fileState.complete?'check':fileState.tone==='waiting'?'clock':'alert')}<span>${esc(fileState.text)}</span></span>`:''}</button>
    ${picking?'':`<footer>${phone?.href?`<a class="fam-act" href="${esc(phone.href)}" aria-label="اتصال ${esc(phone.text)}">${glyph('call')}<bdi dir="ltr">${esc(phone.text)}</bdi></a>`:`<span class="fam-act off">${phone?`<bdi dir="ltr">${esc(phone.text)}</bdi>`:'مفيش تليفون'}</span>`}
    ${docs?`<button type="button" class="fam-act" data-action="family-documents" data-key="${id}">${glyph('notes')}مستندات</button>`:''}
    ${move?`<button type="button" class="fam-act" data-action="family-move" data-key="${id}">${glyph('move')}نقل</button>`:''}</footer>`}</article>`;

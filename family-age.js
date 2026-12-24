@@ -1,8 +1,9 @@
 
 // Completed years at the start of the civil day in Cairo.
 const n=x=>x.toLocaleString('ar-EG');
+const cairo=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'});
 export function today(){
- const v=new Intl.DateTimeFormat('en-CA',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const v=cairo.formatToParts(new Date());
  return ['year','month','day'].map(t=>v.find(x=>x.type===t).value).join('-');
 }
 export function ageOf(child,date=today()){
@@ -15,8 +16,8 @@ export function ageDetails(d,date=today()){
  const kids=d.children||[],ages=kids.map(k=>ageOf(k,date)),known=ages.filter(x=>x!==null);
  return {ages,youngest:known.length?Math.min(...known):null,partial:!kids.length||kids.length!==known.length};
 }
-export function timeLeft(d,limit=16,date=today()){
- const {youngest,partial}=ageDetails(d,date);
+export function timeLeft(d,limit=16,date=today(),details=ageDetails(d,date)){
+ const {youngest,partial}=details;
  if(partial)return 'راجع الميلاد';
  const t=limit-youngest;
  return t<=0?'موعد المراجعة':t===1?'باقي سنة':t===2?'باقي سنتين':'باقي '+n(t)+(t<=10?' سنين':' سنة');
