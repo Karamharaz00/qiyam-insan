@@ -4,6 +4,8 @@ import {compactFilters,robotControls} from './list-controls.js';
 import {mountRobot} from './robot.js';
 import {cashSummary} from './ledger.js';
 import {bindIntake} from './stock-intake.js';
+import {today as cairoToday} from './family-age.js';
+import {ramadanBanner} from './ramadan.js';
 import {header,meters,stockMetrics,stockRow,syncMeters,adjusted} from './flows.js';
 export function workspaceFeatures({dailyWork,eventStock,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget,targets}){
 function stockCards(){
@@ -344,6 +346,24 @@ function mountSectionCarousel(main){
  resize.observe(rail);
  carouselCleanup=()=>{clearTimeout(timer);cancelAnimationFrame(frame);observer.disconnect();resize.disconnect();lifecycle.abort()};
 }
+const welcomeDate=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Cairo'});
+let bannerTimer;
+function syncRamadan(){
+  clearTimeout(bannerTimer);
+  const banner=document.querySelector('.ramadan-banner');
+  if(!banner||document.hidden)return;
+  const date=cairoToday();
+  if(banner.dataset.day!==date){
+    document.querySelector('.dashboard-welcome p').textContent=welcomeDate.format(new Date());
+    const html=ramadanBanner(date);
+    banner.outerHTML=html;
+    if(!html)return;
+  }
+  // Cairo midnight falls on a whole UTC hour, including during daylight saving.
+  bannerTimer=setTimeout(syncRamadan,3600000-Date.now()%3600000);
+}
+document.addEventListener('visibilitychange',syncRamadan);
+window.addEventListener('pageshow',syncRamadan);
 function dashboard(){
   const pages=visiblePages();
   const now=new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Cairo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date()).replace(' ','T');
@@ -351,9 +371,9 @@ function dashboard(){
   const meeting=updates.filter(r=>r.data.meetingDate>=now).sort((a,b)=>a.data.meetingDate.localeCompare(b.data.meetingDate))[0]?.data;
   const own=records('volunteer').find(r=>r.data.email===getViewer().email);
   const summary=own&&targets().find(row=>row.volunteer===own.id);
-  const today=new Intl.DateTimeFormat('ar-EG',{weekday:'long',day:'numeric',month:'long',timeZone:'Africa/Cairo'}).format(new Date());
+  const today=welcomeDate.format(new Date());
   const greeting=own?.data.name?.trim().split(/\s+/)[0];
-  return '<header class="overview-head dashboard-welcome"><div><p>'+today+'</p><h1>'+(greeting?'أهلًا، '+clean(greeting):'لوحة الفريق')+'</h1></div></header>'+
+  return ramadanBanner()+'<header class="overview-head dashboard-welcome"><div><p>'+today+'</p><h1>'+(greeting?'أهلًا، '+clean(greeting):'لوحة الفريق')+'</h1></div></header>'+
     '<div class="flow-home">'+['families','warehouse','campaigns'].filter(p=>pages.includes(p)).map(p=>
      '<button type="button" data-action="nav" data-key="'+p+'"><img alt="" src="./section-'+p+'.webp" width="64" height="64">'+clean(p==='warehouse'&&!canProducts()?'الفلوس':sideLabels[p])+'</button>').join('')+'</div>'+
     '<div class="dashboard-overview'+(canMoney()?' has-finances':'')+(summary?' has-target':'')+'">'+teamFinances()+personalTarget(summary)+upcomingMeeting(meeting)+'</div>'+
@@ -513,6 +533,7 @@ function navigation(){
  const items=[...nav.querySelectorAll('[data-key]')];
  const current=nav.querySelector('[aria-current]')?.dataset.key;
  main.dataset.section=current;
+ syncRamadan();
  mountSectionCarousel(main);
  const activeTab=main.querySelector('.warehouse-tabs .btn:not(.secondary)')?.dataset.key;
  const detail=main.querySelector('[data-action="family-back"],[data-action="campaign-back"]')?.dataset.action;

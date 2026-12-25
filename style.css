@@ -997,6 +997,35 @@ main .quantity-filters :is(input,select):focus-visible{outline:2px solid var(--i
 }
 
 /* Illustrated dashboard */
+.ramadan-banner{
+ position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;
+ padding:9px clamp(16px,6vw,72px);gap:6px;border-radius:var(--radius);color:#fffbef;
+ background:radial-gradient(ellipse 45% 140% at 19% 85%,#397871,transparent),
+            linear-gradient(115deg,#103e48,#135955 55%,#103741);
+ box-shadow:inset 0 0 0 1px #f7ce7730;
+}
+.ramadan-banner::before,.ramadan-banner::after{content:"";position:absolute;z-index:-1;pointer-events:none}
+.ramadan-banner::before{
+ inset:0;opacity:.12;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72' fill='none' stroke='%23f5e1a9' stroke-width='.7'%3E%3Cpath d='M0 0h21l15 15L51 0h21v21L57 36l15 15v21H51L36 57 21 72H0V51l15-15L0 21ZM15 15h42v42H15zM36 6l30 30-30 30L6 36Z'/%3E%3C/svg%3E") center;
+ mask-image:linear-gradient(105deg,#000,transparent 32%,#0007 55%,transparent 70%,#000);
+}
+.ramadan-banner::after{
+ inset:0;
+ background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='210' height='130' viewBox='0 0 210 130' fill='%23ffda87'%3E%3Cpath d='M94 0v42M151 0v17M35 0v22' stroke='%23ffda87' opacity='.7'/%3E%3Ccircle cx='94' cy='33' r='2'/%3E%3Cpath d='M94 40l4 8 9 1-6.5 6.5L102 65l-8-4.5-8 4.5 1.5-9.5L81 49l9-1Z' stroke='%23ffda87' stroke-width='1.5' fill='none'/%3E%3Cpath d='M35 21l2 7 7 2-7 2-2 7-2-7-7-2 7-2ZM151 15l1.5 5.5L158 22l-5.5 1.5L151 29l-1.5-5.5L144 22l5.5-1.5ZM133 76l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z'/%3E%3Ccircle cx='60' cy='76' r='1.6'/%3E%3Ccircle cx='19' cy='61' r='1'/%3E%3Ccircle cx='170' cy='55' r='1.8'/%3E%3Ccircle cx='113' cy='107' r='1'/%3E%3C/svg%3E") top center / clamp(132px,26vw,240px) auto no-repeat;
+}
+.ramadan-banner p{flex-shrink:0;max-width:62%;font-size:clamp(1rem,4.6vw,1.45rem);font-weight:550;line-height:1.5}
+.ramadan-banner strong{display:block;color:#ffda86;font-size:1.23em;line-height:1.3;font-weight:700}
+.ramadan-banner bdi{font-size:1.95em;line-height:1.1;vertical-align:-.08em}
+.ramadan-banner small{font-weight:400;font-size:.63em;color:#f3edda}
+.ramadan-banner .dashboard-art{min-width:0;width:48%;max-width:226px;height:auto;max-height:clamp(100px,19vw,144px)}
+.ramadan-banner+.dashboard-welcome{margin-top:18px}
+@media(max-width:580px){
+ .ramadan-banner{padding-inline:5% 2%;min-height:112px}
+ .ramadan-banner::after{background-position:53% 0;background-size:106px}
+ .ramadan-banner .dashboard-art{width:50%;max-height:116px}
+}
+@media print{.ramadan-banner{display:none}}
 .dashboard-welcome{margin-block:12px 18px}
 .dashboard-welcome p{margin:0 0 3px;font-size:.81rem;font-weight:600}
 .dashboard-welcome h1{margin:0;line-height:1.15}
