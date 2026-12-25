@@ -870,6 +870,13 @@ dialog.region-quick:not([open]){display:none}
 .family-document-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .family-document-slot{display:grid;align-content:start;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .family-document-status{font-size:.86rem;overflow-wrap:anywhere;color:var(--ink-soft)}
+.family-document-status[data-tone=ready]{color:var(--leaf-ink)}
+.family-document-status[data-tone=error]{color:var(--rose-ink);font-weight:600}
+.family-document-status[data-tone=pending]{color:var(--iris-ink)}
+.document-choose{position:relative;overflow:hidden}
+.document-choose:focus-within{outline:3px solid var(--iris);outline-offset:2px}
+.document-choose input[type=file]{position:absolute;inset:0;width:100%;height:100%;padding:0;opacity:0;cursor:pointer}
+form:has([type=submit][aria-busy=true]) :is(.document-choose,[data-remove-doc]){pointer-events:none;opacity:.5}
 .family-document-actions{display:flex;flex-wrap:wrap;gap:5px}.family-document-actions .btn{min-height:38px}.family-document-slot [hidden]{display:none!important}
 @media(max-width:480px){.family-document-slots{grid-template-columns:1fr}.family-attachments{padding:10px}}
 
