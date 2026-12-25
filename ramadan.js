@@ -16,6 +16,6 @@ export function ramadanBanner(date = today()){
   }
   return `<section class="ramadan-banner" data-day="${date}" aria-label="رمضان">
     <p>${copy}</p>
-    <img class="dashboard-art" src="./dashboard-ramadan.webp" alt="" width="540" height="360">
+    <img class="dashboard-art" src="./dashboard-ramadan.webp?v=69" alt="" width="540" height="360">
   </section>`;
 }

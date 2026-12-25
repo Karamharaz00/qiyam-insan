@@ -5,7 +5,7 @@ import {mountRobot} from './robot.js';
 import {cashSummary} from './ledger.js';
 import {bindIntake} from './stock-intake.js';
 import {today as cairoToday} from './family-age.js';
-import {ramadanBanner} from './ramadan.js';
+import {ramadanBanner} from './ramadan.js?v=69';
 import {header,meters,stockMetrics,stockRow,syncMeters,adjusted} from './flows.js';
 export function workspaceFeatures({dailyWork,eventStock,openAssistant,refreshStock,notify,named, records, num, stockQuantity, stockUnit, line, clean, stockCaption, actions, button, deleteButton, moneyValue, byId, select, input, asObject, dialog, units, box, saveRecord, panel, visiblePages, canProducts, canMoney, admin, sideLabels, hero, empty, stat, cash, moneyRows, getViewer, getMembers, editStock, editMeeting, personTarget,targets}){
 function stockCards(){
@@ -589,6 +589,12 @@ function navigation(){
      tray.append(child);
    }
    tray.addEventListener('click',e=>{if(e.target.closest('button'))menu.open=false});
+   const version=new URL(import.meta.url).searchParams.get('v');
+   if(version){
+    const release=document.createElement('small');
+    release.textContent='إصدار التطبيق '+Number(version).toLocaleString('ar-EG-u-nu-arab');
+    tray.prepend(release);
+   }
    menu.append(tray);tools.append(menu);
  }
  if(ask.isConnected)robotControls(main,ask,()=>openAssistant(current));else if(tools){
